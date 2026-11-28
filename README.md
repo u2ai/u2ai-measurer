@@ -496,6 +496,44 @@ There is no file at `.ai/tmp/mwh9nzfw-30a179/landing.png`.
 The picture of this run is `landing.png` — open it by that path.
 ```
 
+## Code Mode
+
+The roles of the measurer may write a **program** instead of calling the tools one by one. The
+program runs in a sandbox — a realm of `node:vm` inside a worker thread of its own — and every
+tool it calls travels back to this process, which runs it with the rights and the rules of the
+measurer.
+
+```js
+const a = await tools.view_image({ path: 'a.png' });
+const b = await tools.view_image({ path: 'b.png' });
+return { a, b };
+```
+
+Inside the program:
+
+| What | What it is |
+|---|---|
+| `await tools.<name>(args)` | Calls a tool of the step. The answer is the text the tool returned. |
+| `catalogue.names` | The tools the program may call. `catalogue.describe(name)` — what one of them does. |
+| `fs` | A file system in the memory: `readFile`, `writeFile`, `readdir`, `stat`, `mkdir`, `unlink`. |
+| `shared` | The shared block of the run: `shared.view` is a byte view of it, one memory with the parent. |
+| `allocate(bytes)` | A block of memory — 1 GB, 2 GB, 4 GB, 8 GB. The pages are taken when the bytes are written. |
+| `library.call(path, args)` | The libraries of the house: `canvas` and the wasm of ImageMagick. |
+| `console.log` | The output of the program, which comes back to the model with the answer. |
+
+The realm has no `process`, no `require` and no network, and it cannot load a module at all: the
+libraries are reached by name and by member, over a facade that carries data both ways and
+nothing else. A native object stays on this side of the border and the program holds an
+opaque id for it.
+
+Code Mode is a **write**: the program calls the tools of the measurer, and the measurer writes
+the files. It stands behind the write gate like any other write, and the turn that carries it
+earns the budget of the write.
+
+The shared memory of the house is here too: the block of the hand-over
+(`createSharedBlock`), the frames of the protocol (`src/shared/protocol.js`) and the transport of
+the worker (`src/shared/worker.js`) are the same files the other packages of the house read.
+
 ## The map of the run
 
 The map of a run is the index of the files of the working directory: their lines, their symbols,

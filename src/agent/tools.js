@@ -30,6 +30,7 @@ import { isInside, resolveInside, toPosix } from './paths.js';
 import { mapFiles } from './run-map.js';
 import { writeFileAtomic } from '../shared/house.js';
 import { createLineReader } from '../shared/child-log.js';
+import { createCodeModeRunner } from './code-mode.js';
 
 export { toolSpecs, enabledToolNames } from './tool-specs.js';
 
@@ -281,6 +282,16 @@ export function createToolset({ root, config, role = null, mcp = [], writeDirs =
      * @returns {string[]}
      */
     const openDirs = () => (scratchDir ? [...new Set([...allowed, scratchDir])] : allowed);
+
+    /**
+     * The names of the tools the toolset may run.
+     *
+     * The program of Code Mode may call the tools of this toolset and nothing else: the
+     * catalogue of the program is the catalogue of the turn.
+     *
+     * @returns {string[]}
+     */
+    const allowedNames = () => specs.map((spec) => String(spec?.name ?? '')).filter(Boolean);
 
     /**
      * Resolve a path the model wants to read.
@@ -652,6 +663,18 @@ export function createToolset({ root, config, role = null, mcp = [], writeDirs =
                     throw new Error(`ai-decompose exited with code ${result.code}: ${result.stderr.trim() || result.stdout.trim()}`);
                 }
                 return (result.stdout.trim() || result.stderr.trim() || 'ai-decompose finished.');
+            }
+            case 'code_mode': {
+                // The program of the model runs in the sandbox, and every tool it calls
+                // travels back here: the executor of the measurer runs it with the rules
+                // of the measurer.
+                const runner = createCodeModeRunner({
+                    execute: async (toolName, toolArgs) => await runTool(toolName, toolArgs),
+                    specs,
+                    tools: allowedNames(),
+                    notify,
+                });
+                return await runner(args ?? {});
             }
             default:
                 return `Unknown tool: ${name}`;

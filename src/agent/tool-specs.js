@@ -13,11 +13,17 @@
  *   (`crop_image`), because the switches describe what a user turns off, and a user thinks in
  *   domains. The mapping lives here, in one place.
  *
+ *   The tools that mean the same thing in every package of the house — read a file, list a
+ *   directory, look at a picture, cut one — come from `shared/tools.js`. The tools of the
+ *   measurer win over them: a package that has its own `read_file` keeps its own.
+ *
  * @exports TOOL_SPECS, TOOL_NAMES, CONFIG_KEYS, toolSpecs, enabledToolNames, configKeyFor, toolEnabled
  * @ai.tags tools, specs, config
  * @ai.hint keep
  * @ai.hint legacy-0.2
  */
+
+import { mergeToolSpecs } from '../shared/tools.js';
 
 const str = (description) => ({ type: 'string', description });
 const int = (description) => ({ type: 'integer', description });
@@ -29,7 +35,7 @@ const int = (description) => ({ type: 'integer', description });
  * tool belongs to (an empty list means every role may use it).
  * @type {Readonly<Record<string, {configKey: string, description: string, parameters: object, required: string[], roles: string[]}>>}
  */
-export const TOOL_SPECS = Object.freeze({
+const OWN_TOOL_SPECS = Object.freeze({
     view_image: {
         configKey: 'image_view',
         description: 'Open an image file: the picture comes back into the conversation and its pixel size '
@@ -231,7 +237,45 @@ export const TOOL_SPECS = Object.freeze({
         required: ['args'],
         roles: ['measurer'],
     },
+    code_mode: {
+        configKey: 'code_mode',
+        description: 'Write a JavaScript program and run it in a sandbox, instead of calling the tools '
+            + 'one by one. The program runs in its own worker with its own realm: it has no process, no '
+            + 'require and no network, and it cannot touch the disk by itself — but it may call your '
+            + 'tools, and every call travels back to this process, which runs it with your rights and '
+            + 'your rules. Use it when the work is a sequence of many calls: measuring five pictures and '
+            + 'merging the numbers is one program, not six round trips. The program may await, and it may '
+            + 'return the answer of the step. Inside it: `await tools.<name>(args)` calls a tool; '
+            + '`catalogue.names` lists the tools you may call; `fs` is a file system in the memory; '
+            + '`shared` is the shared block of the run; `allocate(bytes)` gives a block of memory; '
+            + '`library.call("magick.ImageMagick.read", ...)` reaches the libraries of the house; '
+            + '`console.log` writes to the output of the run. The program is sandboxed: a loop that never '
+            + 'ends is stopped, and a mistake is an error, not a crash of the run. This tool writes: it is '
+            + 'behind the write gate, and it earns the budget of the write.',
+        parameters: {
+            type: 'object',
+            properties: {
+                code: str('The program. The body of an async function: it may await, and it may return '
+                    + 'the answer of the step. The tools are called as `await tools.name({ ... })`.'),
+                purpose: str('One sentence: what the program has to do. It is written into the report '
+                    + 'of the run.'),
+                timeoutMs: int('How long the program may run, in milliseconds. The default is 60000.'),
+            },
+            required: ['code'],
+            additionalProperties: false,
+        },
+        required: ['code'],
+        roles: [],
+    },
 });
+
+/**
+ * The catalogue of the measurer: its own tools, and the tools of the house.
+ *
+ * The tools of the measurer win: a package that has its own `read_file` keeps it, and the
+ * common one is not read twice.
+ */
+export const TOOL_SPECS = mergeToolSpecs(OWN_TOOL_SPECS);
 
 /** The names of every tool, in catalogue order. */
 export const TOOL_NAMES = Object.freeze(Object.keys(TOOL_SPECS));

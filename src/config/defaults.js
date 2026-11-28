@@ -172,6 +172,8 @@ export const defaults = {
     external_image: true,
     /** Call the external `ai-decompose` CLI. */
     external_decompose: true,
+    /** Write a program and run it in a sandbox, instead of calling the tools one by one. */
+    code_mode: true,
   },
 
   // --- context of the run ----------------------------------------------------

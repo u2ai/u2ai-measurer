@@ -31,6 +31,7 @@ import { instructions as samplerInstructions } from './sampler.js';
 import { instructions as resolverInstructions } from './resolver.js';
 import { instructions as designerInstructions } from './designer.js';
 import { parseResponse, textPart, imagePart } from '../openai/responses.js';
+import { codeModeInstruction } from '../agent/code-mode.js';
 import { withModelFallback } from '../openai/fallback.js';
 import { getModelProfile, maxOutputFor, snapEffort, capEffort } from '../model/profiles.js';
 import { rankPath, resolveModelRef } from '../model/refs.js';
@@ -149,7 +150,6 @@ const WRITE_READY_TOOL = Object.freeze({
     description: 'Signal that inspection is complete and you are ready to create or change files, images, or external artifacts. Call this alone before any such tool; the next turn gets the full output budget and the remaining tools.',
     parameters: { type: 'object', properties: {}, required: [], additionalProperties: false },
 });
-
 /**
  * Whether a request has no structured/prose report to produce and can only inspect data.
  *
@@ -301,6 +301,10 @@ export function createRoleRunner({ client, config = {}, model = null, effort = n
         const hasActionTools = outputMode === 'read' && readTools.length < allTools.length;
         const preWriteTools = [...readTools, ...(hasActionTools ? [WRITE_READY_TOOL] : [])];
         const schemaTool = schema ? (schemaName ?? 'response') : null;
+        // Code Mode is a write: the program calls the tools of this process, and this process
+        // writes the files. It stands behind the write gate like any other write, and the turn
+        // that carries it earns the budget of the write.
+        const hasCodeMode = allTools.some((tool) => String(tool?.name ?? '') === 'code_mode');
 
         // Where the schema travels.
         //
@@ -323,6 +327,9 @@ export function createRoleRunner({ client, config = {}, model = null, effort = n
             brief,
             hasActionTools
                 ? 'Before creating or changing files, images, or external artifacts, call `write_ready` alone. Until then, only inspection tools are available. After `write_ready`, continue with the requested action; the next turn has the full output budget.'
+                : '',
+            hasCodeMode
+                ? codeModeInstruction(allTools.map((tool) => String(tool?.name ?? '')).filter((tool) => tool !== 'code_mode'))
                 : '',
         ].filter(Boolean).join('\n\n');
         if (!baseInstructions) {
