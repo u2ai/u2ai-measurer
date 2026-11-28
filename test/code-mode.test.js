@@ -107,6 +107,29 @@ test('the toolset of the measurer runs a program of the model', async () => {
     }
 });
 
+test('the access of the run is a facility of the measurer too', async () => {
+    const root = await tempDir();
+    try {
+        await writeFile(path.join(root, 'note.txt'), 'the note', 'utf8');
+        const toolset = createToolset({ root, config: defaults, role: 'designer' });
+        const answer = await toolset.execute('code_mode', {
+            code: `
+                const catalog = await library.catalog();
+                const read = await library.call('access.readFile', [{ path: 'note.txt' }]);
+                return {
+                    hasAccess: catalog.some((entry) => entry.facility && entry.name === 'access.readFile'),
+                    content: read.content,
+                };
+            `,
+        });
+        assert.match(answer, /The program ran/);
+        assert.match(answer, /"hasAccess": true/);
+        assert.match(answer, /the note/);
+    } finally {
+        await rm(root, { recursive: true, force: true });
+    }
+});
+
 test('the program of the measurer has no process, no require and no import', async () => {
     const report = await runCodeModeWorker({
         spec: {

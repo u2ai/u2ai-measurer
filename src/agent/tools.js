@@ -31,6 +31,8 @@ import { mapFiles } from './run-map.js';
 import { writeFileAtomic } from '../shared/house.js';
 import { createLineReader } from '../shared/child-log.js';
 import { createCodeModeRunner } from './code-mode.js';
+import { accessFacilities, accessFacilityDescriptions } from '../access/facility.js';
+import { createAccess } from '../access/index.js';
 
 export { toolSpecs, enabledToolNames } from './tool-specs.js';
 
@@ -282,6 +284,15 @@ export function createToolset({ root, config, role = null, mcp = [], writeDirs =
      * @returns {string[]}
      */
     const openDirs = () => (scratchDir ? [...new Set([...allowed, scratchDir])] : allowed);
+
+    // The access of the run: the files and the commands under one root. The tools of the
+    // run go through the rules of the paths, and the program of Code Mode gets the very
+    // same access as a facility — one instance, one set of rules.
+    let access = null;
+    const accessOf = () => {
+        if (!access) access = createAccess({ root, config, env });
+        return access;
+    };
 
     /**
      * The names of the tools the toolset may run.
@@ -668,11 +679,40 @@ export function createToolset({ root, config, role = null, mcp = [], writeDirs =
                 // The program of the model runs in the sandbox, and every tool it calls
                 // travels back here: the executor of the measurer runs it with the rules
                 // of the measurer.
+                //
+                // The program also gets the **access** of the run as a facility: the files
+                // and the commands of the project, with the rules of the access. What it
+                // writes goes through the same gate as `write_file`, so a program cannot
+                // write where the role may not.
+                const facilities = accessFacilities({
+                    root,
+                    config,
+                    env,
+                    timeoutMs: 120_000,
+                    access: accessOf(),
+                    write: async (rel, content) => {
+                        const target = await writePath(rel);
+                        await mkdir(path.dirname(target.abs), { recursive: true });
+                        await writeFileAtomic(target.abs, content);
+                        await rememberInMap(target.rel);
+                        await context?.file?.(target.rel);
+                        return { path: target.rel, bytes: Buffer.byteLength(content, 'utf8') };
+                    },
+                    writeBytes: async (rel, bytes) => {
+                        const target = await writePath(rel);
+                        await mkdir(path.dirname(target.abs), { recursive: true });
+                        await writeFileAtomic(target.abs, Buffer.from(bytes));
+                        await rememberInMap(target.rel);
+                        return { path: target.rel, bytes: bytes.byteLength };
+                    },
+                });
                 const runner = createCodeModeRunner({
                     execute: async (toolName, toolArgs) => await runTool(toolName, toolArgs),
                     specs,
                     tools: allowedNames(),
                     notify,
+                    facilities,
+                    facilityDescriptions: accessFacilityDescriptions(),
                 });
                 return await runner(args ?? {});
             }
