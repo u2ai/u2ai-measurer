@@ -44,7 +44,7 @@ test('the note of Code Mode tells the model what is inside the program', () => {
 
 test('the budget of a turn with a program is bigger than the budget of a read', () => {
     assert.equal(codeModeBudgetFor(1000, false), 125);
-    assert.equal(codeModeBudgetFor(1000, true, { factor: 2, ceiling: 65_536 }), 2000);
+    assert.equal(codeModeBudgetFor(1000, true, { factor: 2, ceiling: 65_536 }), 6400);
     assert.equal(codeModeBudgetFor(1000, true, { factor: 8, ceiling: 1500 }), 1500);
     assert.equal(codeModeBudgetFor(null, true), null);
 });

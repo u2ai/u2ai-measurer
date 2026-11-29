@@ -46,8 +46,8 @@ test('the effort is pulled down to the ladder of the model', () => {
 });
 
 test('the output cap is quartered only for explicitly read-only calls', () => {
-    assert.equal(maxOutputFor('google/gemini-4-hydrogen', null, null, { readOnly: true }), 16_384);
-    assert.equal(maxOutputFor('google/gemini-4-hydrogen', null, 32_000, { readOnly: true }), 8_000);
+    assert.equal(maxOutputFor('google/gemini-4-hydrogen', null, null, { readOnly: true }), 8_192);
+    assert.equal(maxOutputFor('google/gemini-4-hydrogen', null, 32_000, { readOnly: true }), 4_000);
     assert.equal(maxOutputFor('google/gemini-4-hydrogen'), 65_536);
-    assert.equal(maxOutputFor('google/gemini-4-hydrogen', null, 16, { readOnly: true }), 4);
+    assert.equal(maxOutputFor('google/gemini-4-hydrogen', null, 16, { readOnly: true }), 2);
 });

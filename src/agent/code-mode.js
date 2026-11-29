@@ -204,7 +204,7 @@ export function codeModeBudgetFor(cap = null, writing = false, { factor = 2, cei
     // The inspection turn has the reduced budget of the read.
     if (!writing) return Math.max(4, Math.floor(cap / 8));
     const mult = Number.isSafeInteger(factor) && factor > 0 ? factor : 1;
-    const room = Math.min(Math.floor(cap * mult), ceiling);
+    const room = Math.round(Math.pow((Math.min(Math.floor(cap * mult), ceiling)) / ceiling, 1 / 1.5) * ceiling);
     // The budget of the write is never smaller than what the model would take anyway.
     return Math.max(cap, room);
 }

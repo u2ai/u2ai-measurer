@@ -195,7 +195,7 @@ test('explicit read-only role requests send one quarter of maxOutput and low ver
     const toolset = { specsFor: () => [{ type: 'function', name: 'read_file' }] };
     const runner = createRoleRunner({ client, config: configFor({ model: 'google/gemini-4-hydrogen' }), toolset });
     await runner.run('measurer', { text: 'Inspect only.', outputMode: 'read' });
-    assert.equal(calls[0].maxOutputTokens, 16_384);
+    assert.equal(calls[0].maxOutputTokens, 8_192);
     assert.equal(calls[0].verbosity, 'low');
 });
 
@@ -216,7 +216,7 @@ test('configured verbosity overrides the low read-only default', async () => {
         toolset,
     });
     await runner.run('measurer', { text: 'Inspect only.', outputMode: 'read' });
-    assert.equal(request.maxOutputTokens, 16_384);
+    assert.equal(request.maxOutputTokens, 8_192);
     assert.equal(request.verbosity, 'high');
 });
 
