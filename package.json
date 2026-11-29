@@ -44,10 +44,15 @@
   "dependencies": {
     "@modelcontextprotocol/node": "^2.1.1",
     "@resvg/resvg-js": "^2.6.2",
+    "@toon-format/toon": "^4.4.0",
     "canvas": "^4.0.0-rc3",
     "culori": "^4.0.2",
+    "json-6": "^1.1.7",
+    "json5": "^2.2.3",
+    "jsox": "^1.2.128",
     "sharp": "^0.35.5",
-    "terminal-kit": "^3.1.4"
+    "terminal-kit": "^3.1.4",
+    "yaml": "^2.9.1"
   },
   "allowScripts": {
     "canvas@3.2.3": true,
