@@ -33,7 +33,12 @@
  *                       файлы и запускает команды через родителя.
  */
 
+import path from 'node:path';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+
 import { createAccess } from './index.js';
+import { declarationText, codeFilesOf } from '../agent/code-span.js';
 
 /**
  * The names of the calls of the access.
@@ -54,6 +59,7 @@ export const ACCESS_FACILITY_NAMES = Object.freeze([
     'access.exists',
     'access.stat',
     'access.search',
+    'access.findCode',
     'access.makeDir',
     'access.remove',
     'access.copy',
@@ -105,6 +111,16 @@ const CALLS = Object.freeze({
         arguments: Object.freeze({
             query: 'What to look for.',
             scope: 'The directory to search in. Empty means the root.',
+        }),
+    }),
+    'access.findCode': Object.freeze({
+        summary: 'Find the declaration of a name in the code of the project and answer with '
+            + 'its text, exactly as it is written. The name is enough: the program does not '
+            + 'search for the line numbers.',
+        arguments: Object.freeze({
+            name: 'The name of the declaration: a function, a class, a constant, a method.',
+            file: 'The file to look in. Empty means every file of the project.',
+            kind: 'What to look for: function, class, const, export or method.',
         }),
     }),
     'access.makeDir': Object.freeze({
@@ -341,6 +357,39 @@ export function accessFacilities({
                 path: relOf(args.scope) || '.',
             });
             return { ok: true, query: found.query ?? query, matches: found.matches ?? [] };
+        },
+        'access.findCode': async (args = {}) => {
+            // The exact code of a declaration, found by its name. The program does not
+            // search for the line numbers: it says what it needs, and the house finds it.
+            const name = String(args.name ?? '').trim();
+            if (!name) return { ok: false, error: 'The name is empty.' };
+            const kind = String(args.kind ?? '').trim().toLowerCase() || null;
+            const named = relOf(args.file);
+            const places = named ? [named] : await codeFilesOf(root);
+            if (!places.length) return { ok: false, error: 'There are no code files to look in.' };
+
+            const found = [];
+            for (const rel of places) {
+                const raw = await readFile(path.join(root, rel), 'utf8').catch(() => null);
+                if (raw === null) continue;
+                const hit = declarationText(raw.split(/\r?\n/), name, { kind });
+                if (!hit?.found) continue;
+                found.push({ path: rel, ...hit });
+            }
+            if (!found.length) return { ok: false, error: `The declaration ${name} is not in the project.` };
+            const first = found[0];
+            return {
+                ok: true,
+                name: first.name,
+                kind: first.kind,
+                path: first.path,
+                start: first.start,
+                end: first.end,
+                // The text is the text of the file: the program copies the bytes, and the
+                // code does not pass through the model.
+                text: first.text,
+                others: found.slice(1).map((item) => ({ path: item.path, start: item.start })),
+            };
         },
         'access.makeDir': async (args = {}) => {
             const rel = relOf(args.path);
