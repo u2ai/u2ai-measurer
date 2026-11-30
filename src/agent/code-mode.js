@@ -19,12 +19,18 @@
  *   parent. It is therefore behind the write gate of the role, and the turn that carries
  *   it earns the budget of the write.
  *
+ *   The model says what the program is for: `purpose` — the purpose of the work,
+ *   `goal` — what the program has to achieve, and `expected` — what it must leave
+ *   behind, the files and their exact paths. These travel with the program into its
+ *   text, so the program is written against a stated goal and not against a guess.
+ *
  * @depends shared/code-mode, agent/tools
  * @usedBy agent/tool-specs, roles/index
  * @exports CODE_MODE_TOOL, codeModeToolSpec, codeModeInstruction, createCodeModeRunner,
  *          codeModeBudgetFor
  * @ai.tags house, code-mode, agent, sandbox
  * @ai.hint io
+ * @changed 2026-11-30 Программа знает свою цель: purpose, goal и expected едут с ней.
  */
 
 import { CODE_MODE_LIMITS, runCodeModeWorker, createCodeModeSpec } from '../shared/code-mode.js';
@@ -81,7 +87,20 @@ export function codeModeToolSpec() {
                 purpose: {
                     type: 'string',
                     description: 'One sentence: what the program has to do. It is written into the '
-                        + 'report of the run.',
+                        + 'report of the run, and the guides of that purpose come with the write.',
+                },
+                goal: {
+                    type: 'string',
+                    description: 'What the program has to achieve, in your own words: the task of '
+                        + 'this step, what the program must produce and what it must not touch. '
+                        + 'The run brings it with the write, so the program is written against the '
+                        + 'right goal and not against a guess.',
+                },
+                expected: {
+                    type: 'string',
+                    description: 'What the program must leave behind: the files it has to write, '
+                        + 'under which paths, and what each of them must contain. Name the paths '
+                        + 'exactly — the run checks them against the files of the step.',
                 },
                 timeoutMs: {
                     type: 'integer',
@@ -177,6 +196,13 @@ export function codeModeInstruction(names = [], { facilities = null } = {}) {
         'ends is stopped, and a mistake is an error you can read. It writes through your tools, so it',
         'is behind the write gate like any other write.',
         list.length ? `The tools of this program: ${list.join(', ')}.` : '',
+        '',
+        '**Say what the program is for.** In `code_mode` you may name `purpose` — what the program is',
+        'for, in a few words. The run answers with the guides of that purpose, and they arrive with the',
+        'write: the standards of the platform of today are worth more than your memory of them. You may',
+        'name `goal` — what the program has to achieve — and `expected` — what it must leave behind,',
+        'the files and their exact paths. The program is then written against a stated goal, and the',
+        'run knows which files the program was supposed to produce.',
     ].filter(Boolean).join('\n');
 }
 
@@ -218,10 +244,14 @@ export function codeModeBudgetFor(cap = null, writing = false, { factor = 2, cei
  * @param {{ execute?: Function|null, specs?: object[], tools?: string[],
  *   timeoutMs?: number, onEvent?: Function|null, signal?: AbortSignal|null,
  *   shared?: SharedArrayBuffer|null, facilities?: object|null,
- *   facilityDescriptions?: object|null }} options
+ *   facilityDescriptions?: object|null, purposeGuides?: Function|null,
+ *   onSpec?: Function|null }} options
  *   `execute` runs a tool of the parent: `async (name, args) => text`.
  *   `facilities` is the map of the calls the host offers; `facilityDescriptions` says what
  *   every one of them takes.
+ *   `purposeGuides` answers with the standards of a purpose: `async (purpose) => text`.
+ *   `onSpec` sees the spec of the program before it runs: the caller may read what the
+ *   program was told.
  * @returns {(args: object) => Promise<string>}
  * @exports
  * @ai.hint io
@@ -236,6 +266,8 @@ export function createCodeModeRunner({
     shared = null,
     facilities = null,
     facilityDescriptions = null,
+    purposeGuides = null,
+    onSpec = null,
 } = {}) {
     /**
      * The catalogue of the tools the program may call.
@@ -271,6 +303,31 @@ export function createCodeModeRunner({
         if (!code.trim()) {
             return 'The program is empty: write the code of the program, or call the tools directly.';
         }
+        // **Назначение, цель и ожидаемый результат.** Модель говорит, зачем она пишет
+        // программу и что она должна оставить после себя, — и это едет вместе с
+        // программой в её текст. Программа знает свою цель, а не только свои вызовы.
+        const said = String(args?.purpose ?? '').trim();
+        const goal = String(args?.goal ?? '').trim();
+        const expected = String(args?.expected ?? '').trim();
+        // **Гайды назначения.** Модель сказала, зачем она пишет, — и стандарты под это
+        // назначение едут вместе с программой. Знание приходит вовремя, а не лежит в
+        // промпте заранее.
+        const guides = said && typeof purposeGuides === 'function'
+            ? String(await purposeGuides(said) ?? '').trim()
+            : '';
+        const task = [
+            said ? `The purpose of this program: ${said}.` : '',
+            goal ? `The goal of the program: ${goal}.` : '',
+            expected ? `What the program must leave behind: ${expected}` : '',
+        ].filter(Boolean).join('\n');
+        // Программа — это код, и текст перед ним сломал бы разбор. Назначение и цель
+        // едут с программой **в комментарии**: программа их видит, а код остаётся кодом.
+        const note = [guides ? `The standards of this purpose:\n\n${guides}` : '', task]
+            .filter(Boolean)
+            .join('\n\n');
+        const program = note
+            ? `/*\n${note.replace(/\*\//g, '* /')}\n*/\n\n${code}`
+            : code;
         // The facilities of the host: the calls the house offers and the libraries do not —
         // the API of the pictures, for one. The functions behind them live in the parent,
         // so the call travels back there over the frame protocol.
@@ -278,15 +335,24 @@ export function createCodeModeRunner({
         const facilityNames = facilityMap
             ? Object.keys(facilityMap).map((item) => String(item).trim()).filter(Boolean)
             : [];
+        const spec = createCodeModeSpec({
+            code: program,
+            tools: catalogue(),
+            timeoutMs: wanted,
+            shared: shared ?? null,
+            facilities: facilityNames,
+            facilityDescriptions: facilityDescriptions ?? null,
+        });
+        // The caller may read what the program was told before it runs.
+        if (typeof onSpec === 'function') {
+            try {
+                onSpec(spec);
+            } catch {
+                // The caller wanted to look, and its look failed: the program runs anyway.
+            }
+        }
         const report = await runCodeModeWorker({
-            spec: createCodeModeSpec({
-                code,
-                tools: catalogue(),
-                timeoutMs: wanted,
-                shared: shared ?? null,
-                facilities: facilityNames,
-                facilityDescriptions: facilityDescriptions ?? null,
-            }),
+            spec: spec,
             onCall: async (call) => {
                 if (typeof execute !== 'function') {
                     throw new Error('This run has no executor for the tools.');
@@ -322,6 +388,7 @@ export function createCodeModeRunner({
         const used = report.calls.map((call) => call.name);
         return [
             'The program ran.',
+            said ? `Its purpose: ${said}.` : '',
             used.length ? `The tools it called: ${used.join(', ')}.` : 'It called no tool.',
             report.output ? `The output of the program:\n${report.output}` : '',
             report.error ? `The errors of the program:\n${report.error}` : '',
