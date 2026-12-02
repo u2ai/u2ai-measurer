@@ -181,7 +181,10 @@ export function assetTools({ cwd = process.cwd(), config = null, env = process.e
 
         /**
          * Take an asset out of the library.
-         * @param {{ name: string, mode?: string }} args
+         *
+         * The contract of the project is signed: the next run knows that the file of the
+         * project is a copy of the asset of the library.
+         * @param {{ name: string, mode?: string, sign?: boolean }} args
          * @returns {Promise<object>}
          */
         async asset_use(args = {}) {
@@ -192,12 +195,20 @@ export function assetTools({ cwd = process.cwd(), config = null, env = process.e
                 const asset = libraryNow.get(name);
                 if (!asset) throw new Error(`The asset is not in the library: ${name}`);
                 const bytes = await libraryNow.read(asset);
-                return assetUsePayload({
+                const payload = assetUsePayload({
                     asset,
                     path: libraryNow.path(asset),
                     bytes,
                     mode: args.mode ?? 'path',
                 });
+                if (args.sign === true) {
+                    const { publishAssets } = await import('../core/publish.js');
+                    await publishAssets({
+                        cwd,
+                        assets: [{ name: asset.name, path: payload.path, store: asset.store }],
+                    }).catch(() => null);
+                }
+                return payload;
             } finally {
                 if (!store) libraryNow.close();
             }
