@@ -55,6 +55,15 @@ import { fileURLToPath } from 'node:url';
 import { createFrame, isFrame } from './protocol.js';
 import { createRamdiskFileSystem, createSharedByteCache, allocateMemory, RAMDISK_LIMITS } from '../access/ramdisk.js';
 import { createLibraryBridge } from './code-libraries.js';
+import {
+    createVfs,
+    vfsReadBytes,
+    vfsWriteBytes,
+    vfsReaddir,
+    vfsStat,
+    vfsTarget,
+} from './code-vfs.js';
+import fs from 'node:fs';
 
 /**
  * The version of the contract of Code Mode.
@@ -203,6 +212,9 @@ export function createCodeModeSpec(raw = {}) {
         facilities: Array.isArray(source.facilities)
             ? source.facilities.map((item) => String(item ?? '').trim()).filter(Boolean)
             : [],
+        // The virtual file system: `node:vfs` в памяти, с формой `node:fs`.
+        // Модуль экспериментальный, и без него песочница работает и без VFS.
+        vfs: source.vfs === true,
         // What every facility takes: the names travel alone, and the description travels
         // beside them, so the catalogue of the program may tell the model what a call does.
         facilityDescriptions: source.facilityDescriptions && typeof source.facilityDescriptions === 'object'
@@ -240,6 +252,11 @@ export function normalizeCodeMode(raw = {}) {
  *
  * Every facade returns a primitive. A host object crossing the border would be an escape
  * hatch, so the bytes travel as base64 and the answers as JSON.
+ *
+ * **The script is a template literal, and the backtick closes it.** A backtick in a
+ * comment of the script breaks the module of the house — и тихо, при первом же
+ * `node --check`. Поэтому скрипт собирается из кусков, и обратные кавычки в нём
+ * запрещены: `assertNoBacktick` проверяет это при загрузке модуля.
  *
  * @type {string}
  * @ai.hint pure
@@ -414,7 +431,23 @@ const REALM_SCRIPT = `(function (host) {
         writeFile: async (target, bytes) => {
             await host.fsWrite(String(target ?? ''), toBase64(Uint8Array.from(bytes ?? [])));
         },
-        readdir: async (target) => JSON.parse(await host.fsReaddir(String(target ?? ''))),
+        // **Текст — отдельно от байтов.** Превращение строки в массив байт даёт коды
+        // символов, а не UTF-8: программа пишет текст, и текст должен лечь в файл
+        // символов, а не UTF-8. Поэтому у файловой системы есть и writeText.
+        writeText: async (target, text) => {
+            await host.fsWriteText(String(target ?? ''), String(text ?? ''));
+        },
+        readText: async (target) => {
+            const bytes = fromBase64(await host.fsRead(String(target ?? '')));
+            let out = '';
+            for (const byte of bytes) out += String.fromCharCode(byte);
+            return out;
+        },
+        readdir: async (target) => JSON.parse(await host.fsReaddir(String(target ?? ''))).map(
+            // The listing is the **names**: the house's file system answers with the full
+            // state of every entry, and the program wants the names — как у node:fs.
+            (entry) => (typeof entry === 'string' ? entry : String(entry?.name ?? '')),
+        ),
         stat: async (target) => state(JSON.parse(await host.fsStat(String(target ?? '')))),
         lstat: async (target) => state(JSON.parse(await host.fsLstat(String(target ?? '')))),
         realpath: async (target) => await host.fsRealpath(String(target ?? '')),
@@ -433,6 +466,85 @@ const REALM_SCRIPT = `(function (host) {
         },
         used: async () => Number(await host.fsUsed()),
     });
+
+    // The virtual file system: the shape of node:fs, в памяти.
+    //
+    // **VFS и RAM — разные инструменты.** RAM — это данные программы: текст, который
+    // она читает, и байты, которые она пишет. VFS — это настоящая файловая система:
+    // у неё есть дескрипторы, потоки и, главное, из неё **загружаются модули**.
+    //
+    // Всё, что VFS отдаёт, — простые данные: байты едут как base64, состояние файла
+    // как простой объект. Ничего из VFS через границу не идёт.
+    // The state of a file of the VFS: the house sends the flags as they are, and the
+    // realm reads them as the flags — не как вызовы.
+    const vfsState = (info) => (info ? {
+        size: info.size,
+        isDirectory: info.isDirectory,
+        isFile: info.isFile,
+        isSymbolicLink: info.isSymbolicLink,
+        mtimeMs: info.mtimeMs,
+    } : null);
+    const vfs = host.vfsAvailable ? Object.freeze({
+        available: true,
+        // Точка монтирования: под ней лежат файлы VFS, и оттуда грузятся модули.
+        mountPoint: String(host.vfsMountPoint()),
+        root: String(host.vfsRoot()),
+        // The asynchronous calls: the shape of node:fs.
+        readFile: async (target) => fromBase64(await host.vfsRead(String(target ?? ''))),
+        writeFile: async (target, bytes) => {
+            await host.vfsWrite(String(target ?? ''), toBase64(Uint8Array.from(bytes ?? [])));
+        },
+        // **Текст — отдельно от байтов.** Превращение строки в массив байт даёт коды
+        // символов, а не UTF-8: программа пишет текст, и текст должен лечь в файл
+        // символов, а не UTF-8. Поэтому у VFS есть и writeText.
+        writeText: async (target, text) => {
+            await host.vfsWriteText(String(target ?? ''), String(text ?? ''));
+        },
+        readText: async (target) => {
+            const bytes = fromBase64(await host.vfsRead(String(target ?? '')));
+            let out = '';
+            for (const byte of bytes) out += String.fromCharCode(byte);
+            return out;
+        },
+        appendFile: async (target, bytes) => {
+            await host.vfsAppend(String(target ?? ''), toBase64(Uint8Array.from(bytes ?? [])));
+        },
+        readdir: async (target) => JSON.parse(await host.vfsReaddir(String(target ?? ''))),
+        mkdir: async (target, options) => {
+            await host.vfsMkdir(String(target ?? ''), options?.recursive === true);
+        },
+        rmdir: async (target) => { await host.vfsRmdir(String(target ?? '')); },
+        unlink: async (target) => { await host.vfsUnlink(String(target ?? '')); },
+        rename: async (from, to) => { await host.vfsRename(String(from ?? ''), String(to ?? '')); },
+        copyFile: async (from, to) => { await host.vfsCopyFile(String(from ?? ''), String(to ?? '')); },
+        stat: async (target) => vfsState(JSON.parse(await host.vfsStat(String(target ?? '')))),
+        lstat: async (target) => vfsState(JSON.parse(await host.vfsStat(String(target ?? '')))),
+        exists: async (target) => await host.vfsExists(String(target ?? '')),
+        realpath: async (target) => await host.vfsRealpath(String(target ?? '')),
+        access: async (target) => { await host.vfsAccess(String(target ?? '')); },
+        rm: async (target, options) => {
+            await host.vfsRm(String(target ?? ''), options?.recursive === true);
+        },
+        truncate: async (target, length) => {
+            await host.vfsTruncate(String(target ?? ''), Number(length) || 0);
+        },
+        // The synchronous calls: the same shape, without the await.
+        readFileSync: (target) => fromBase64(host.vfsReadSync(String(target ?? ''))),
+        writeFileSync: (target, bytes) => {
+            host.vfsWriteSync(String(target ?? ''), toBase64(Uint8Array.from(bytes ?? [])));
+        },
+        readdirSync: (target) => JSON.parse(host.vfsReaddirSync(String(target ?? ''))),
+        mkdirSync: (target, options) => {
+            host.vfsMkdirSync(String(target ?? ''), options?.recursive === true);
+        },
+        existsSync: (target) => host.vfsExistsSync(String(target ?? '')),
+        statSync: (target) => vfsState(JSON.parse(host.vfsStatSync(String(target ?? '')))),
+    }) : Object.freeze({
+        // The VFS is not here: программа должна знать это, а не гадать.
+        available: false,
+        reason: 'The virtual file system is not available in this Node.js.',
+    });
+    globalThis.vfs = vfs;
 
     // The shared block: the parent and the program see the same bytes.
     //
@@ -467,6 +579,18 @@ const REALM_SCRIPT = `(function (host) {
         available: async (count) => String(await host.sharedAvailable(count | 0)) === 'true',
     });
 })`;
+
+/**
+ * The guard of the script: **ни одной обратной кавычки внутри**.
+ *
+ * Скрипт — это шаблонный литерал, и обратная кавычка закрыла бы его. Случится это
+ * в комментарии, и модуль дома перестанет разбираться: тихо, при первом же
+ * `node --check`. Поэтому проверка стоит здесь, при загрузке модуля: ошибка видна
+ * сразу, а не в песочнице и не в чужом пакете.
+ */
+if (REALM_SCRIPT.slice(1).includes(String.fromCharCode(96))) {
+    throw new Error('The script of the realm holds a backtick: it would close the literal.');
+}
 
 /**
  * The name of the tool that runs a program of Code Mode.
@@ -508,6 +632,7 @@ export async function runCodeMode({
     onFacility = null,
     facilityNames = null,
     facilityDescriptions = null,
+    useVfs = false,
     onCall = null,
     onLog = null,
     onError = null,
@@ -545,6 +670,10 @@ export async function runCodeMode({
             return await onFacility(path, args);
         },
     });
+    // **VFS.** Он живёт здесь, в воркере песочницы: монтирование по-поточное, и VFS,
+    // смонтированный в родителе, в воркере не виден. Без флага `--experimental-vfs`
+    // модуля нет — и тогда программа видит честное «VFS недоступен».
+    const vfs = useVfs ? await createVfs({ mount: true }) : null;
 
     /** @type {Array<{ name: string, arguments: object }>} */
     const calls = [];
@@ -650,6 +779,59 @@ export async function runCodeMode({
             await ramdisk.copy(from, to, { recursive: recursive !== false, force: force === true });
         },
         fsUsed: async () => String(ramdisk.used()),
+        // **Текст как текст.** Байты едут как байты, а текст — как текст в UTF-8.
+        fsWriteText: async (target, text) => {
+            await ramdisk.writeFile(target, new Uint8Array(Buffer.from(String(text ?? ''), 'utf8')));
+        },
+        // **The virtual file system.** The VFS of the sandbox: it lives in this thread,
+        // and everything it gives goes back as plain data.
+        //
+        // **After the mount the operations go through `node:fs` under the mount point:**
+        // the instance itself answers `ENOENT` on its own root once it is mounted.
+        vfsAvailable: vfs !== null,
+        vfsMountPoint: () => String(vfs?.mountPoint ?? ''),
+        vfsRoot: () => String(vfs?.root ?? '/'),
+        vfsRead: async (target) => vfsReadBytes(vfs, target).toString('base64'),
+        vfsWrite: async (target, b64) => {
+            vfsWriteBytes(vfs, target, new Uint8Array(Buffer.from(String(b64), 'base64')));
+        },
+        // **Текст как текст.** `node:fs` пишет строку в UTF-8, и программа ждёт того
+        // же: прочитанный файл должен совпасть с записанным.
+        vfsWriteText: async (target, text) => {
+            fs.writeFileSync(vfsTarget(vfs, target), Buffer.from(String(text ?? ''), 'utf8'));
+        },
+        vfsAppend: async (target, b64) => {
+            fs.appendFileSync(
+                vfsTarget(vfs, target),
+                Buffer.from(String(b64), 'base64'),
+            );
+        },
+        vfsReaddir: async (target) => JSON.stringify(vfsReaddir(vfs, target)),
+        vfsMkdir: async (target, recursive) => {
+            fs.mkdirSync(vfsTarget(vfs, target), { recursive: recursive === true });
+        },
+        vfsRmdir: async (target) => { fs.rmdirSync(vfsTarget(vfs, target)); },
+        vfsUnlink: async (target) => { fs.unlinkSync(vfsTarget(vfs, target)); },
+        vfsRename: async (from, to) => { fs.renameSync(vfsTarget(vfs, from), vfsTarget(vfs, to)); },
+        vfsCopyFile: async (from, to) => { fs.copyFileSync(vfsTarget(vfs, from), vfsTarget(vfs, to)); },
+        vfsStat: async (target) => JSON.stringify(vfsStat(vfs, target)),
+        vfsExists: async (target) => String(fs.existsSync(vfsTarget(vfs, target))),
+        vfsRealpath: async (target) => String(fs.realpathSync(vfsTarget(vfs, target))),
+        vfsAccess: async (target) => { fs.accessSync(vfsTarget(vfs, target)); },
+        vfsRm: async (target, recursive) => {
+            fs.rmSync(vfsTarget(vfs, target), { recursive: recursive === true });
+        },
+        vfsTruncate: async (target, length) => { fs.truncateSync(vfsTarget(vfs, target), length); },
+        vfsReadSync: (target) => Buffer.from(vfs.instance.readFileSync(vfsPath(target))).toString('base64'),
+        vfsWriteSync: (target, b64) => {
+            vfs.instance.writeFileSync(vfsPath(target), new Uint8Array(Buffer.from(String(b64), 'base64')));
+        },
+        vfsReaddirSync: (target) => JSON.stringify(vfs.instance.readdirSync(vfsPath(target))),
+        vfsMkdirSync: (target, recursive) => {
+            vfs.instance.mkdirSync(vfsPath(target), { recursive: recursive === true });
+        },
+        vfsExistsSync: (target) => String(vfs.instance.existsSync(vfsPath(target))),
+        vfsStatSync: (target) => JSON.stringify(vfs.instance.statSync(vfsPath(target))),
         // The buffer of the house: the realm makes its own view over it.
         sharedBuffer: () => cache.buffer,
         // The data of the block starts after the word that holds its length.
@@ -857,6 +1039,8 @@ export async function codeModeMain({ data = null, port = null } = {}) {
             libraryNames: spec.libraries,
             facilityNames: spec.facilities,
             facilityDescriptions: spec.facilityDescriptions,
+            // The virtual file system: it lives in this thread, and it needs the flag.
+            useVfs: spec.vfs === true,
             // The facility of the host: the function behind it lives in the parent, so the
             // call travels back there over the frame protocol.
             onFacility: askFacility,
@@ -897,9 +1081,35 @@ export async function codeModeMain({ data = null, port = null } = {}) {
  */
 export function startCodeModeWorker({ spec = null, env = null, cwd = null, entry = null } = {}) {
     const file = entry ?? codeModeEntry();
+    // **The flag of the VFS.** `node:vfs` is experimental: without `--experimental-vfs`
+    // the module is not there at all (`ERR_UNKNOWN_BUILTIN_MODULE`). The worker needs the
+    // flag for itself — the realm cannot load a module, so the flag cannot be added
+    // from the inside.
+    //
+    // **The flag goes through `NODE_OPTIONS`, and not through `execArgv`.** Когда
+    // `execArgv` задан явно, Node проверяет список и **отвергает свои собственные
+    // флаги**: `ERR_WORKER_INVALID_EXEC_ARGV` на `--use-largepages`, `--v8-pool-size` и
+    // на всём остальном, что Node подставляет сам. Проверено: воркер принимает только
+    // пустой список или `--experimental-vfs`.
+    //
+    // `NODE_OPTIONS` идёт через окружение, и Node разбирает его сам: флаг доходит до
+    // воркера, и ничего лишнего не ломается.
+    const wantsVfs = spec?.vfs === true;
+    const knowsVfs = process.allowedNodeEnvironmentFlags?.has('--experimental-vfs') === true;
+    const workerEnv = env ?? process.env;
+    let workerEnvironment = workerEnv;
+    if (wantsVfs && knowsVfs) {
+        const options = String(workerEnv.NODE_OPTIONS ?? '');
+        if (!options.includes('--experimental-vfs')) {
+            workerEnvironment = {
+                ...workerEnv,
+                NODE_OPTIONS: options ? `${options} --experimental-vfs` : '--experimental-vfs',
+            };
+        }
+    }
     const worker = new Worker(file, {
         workerData: { spec },
-        env: env ?? process.env,
+        env: workerEnvironment,
         cwd: cwd ?? undefined,
         stdout: true,
         stderr: true,

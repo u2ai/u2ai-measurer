@@ -155,9 +155,25 @@ export function codeModeInstruction(names = [], { facilities = null } = {}) {
         '- `await tools.<name>({ ... })` — calls a tool of this step. The answer is the text the tool returned.',
         '- `catalogue.names` — the tools you may call. `catalogue.describe(name)` — what one of them does.',
         '- `fs` — a file system in the memory: `readFile`, `writeFile`, `readdir`, `stat`, `mkdir`, `unlink`.',
+        '- `fs.writeText(path, text)` / `fs.readText(path)` — the text as the text, in UTF-8.',
         '- `shared` — the shared block of the run: `shared.view` is a byte view of it.',
         '- `allocate(bytes)` — a block of memory; the pages are taken when the bytes are written.',
         '- `console.log` — the output of the program, which comes back to you with the answer.',
+        '',
+        '**The virtual file system** — `vfs` — is a file system in the memory with the whole shape',
+        'of node:fs: streams, descriptors, and the loading of modules from it. It is not here',
+        'always: `vfs.available` says whether it is, and `vfs.reason` says why not.',
+        '',
+        '```js',
+        'if (vfs.available) {',
+        '    await vfs.mkdir("/data", { recursive: true });',
+        '    await vfs.writeText("/data/notes.txt", "the notes");',
+        '    const text = await vfs.readText("/data/notes.txt");',
+        '}',
+        '```',
+        '',
+        '**The VFS and the memory are different tools.** `fs` is the data of the program; `vfs` is',
+        'a real file system, for the modules and for what does not fit in the memory.',
         '',
         'The libraries of the house are there as well. The sandbox has no `import`, so a library is',
         'reached by its name and its member:',
@@ -297,6 +313,8 @@ export function codeModeBudgetFor(cap = null, writing = false, { factor = 2, cei
  *   answers with the new text of the program, or with `null` when it cannot be repaired.
  *   Without it there is one attempt only.
  *   `maxAttempts` — how many attempts the program gets: three by default.
+ *   `useVfs` — may the program use the virtual file system? It is off by default: the
+ *   module of Node.js is experimental, and the program works without it.
  * @returns {(args: object) => Promise<string>}
  * @exports
  * @ai.hint io
@@ -315,6 +333,7 @@ export function createCodeModeRunner({
     onSpec = null,
     repair = null,
     maxAttempts = CODE_REPAIR_ATTEMPTS,
+    useVfs = false,
 } = {}) {
     /**
      * The catalogue of the tools the program may call.
@@ -401,6 +420,8 @@ export function createCodeModeRunner({
                 shared: shared ?? null,
                 facilities: facilityNames,
                 facilityDescriptions: facilityDescriptions ?? null,
+                // The virtual file system: node:vfs в памяти, с формой node:fs.
+                vfs: useVfs === true,
             });
             // The caller may read what the program was told before it runs.
             if (typeof onSpec === 'function') {
