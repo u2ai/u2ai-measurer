@@ -215,6 +215,9 @@ export function createCodeModeSpec(raw = {}) {
         // The virtual file system: `node:vfs` в памяти, с формой `node:fs`.
         // Модуль экспериментальный, и без него песочница работает и без VFS.
         vfs: source.vfs === true,
+        // The key of the program in the cache of the house: хеш текста программы и
+        // набора её инструментов. Пустой — программа не кешируется.
+        cacheKey: typeof source.cacheKey === 'string' ? source.cacheKey : null,
         // What every facility takes: the names travel alone, and the description travels
         // beside them, so the catalogue of the program may tell the model what a call does.
         facilityDescriptions: source.facilityDescriptions && typeof source.facilityDescriptions === 'object'
@@ -894,6 +897,14 @@ export async function runCodeMode({
 
     // The program is the body of an async function of the realm: it may `await`, and it
     // may `return` the answer of the step.
+    //
+    // **Программа компилируется заново в каждом realm, и это правильно.** Скомпилированный
+    // `vm.Script` не переходит через границу потока: в воркере он приходит обычным
+    // объектом, и `runInContext` у него нет (проверено). А и компилировать дёшево:
+    // 0.002 мс, тогда как поднятие воркера — десять.
+    //
+    // Кеш программ живёт **в родителе** (`agent/code-mode.js`): там он и держит готовую
+    // программу — с целью и назначением на её голове.
     let script;
     try {
         script = new vm.Script(`(async () => {\n${source}\n})()`, { filename: 'code-mode:program.js' });

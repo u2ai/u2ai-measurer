@@ -24,13 +24,15 @@
  *   their bytes is capped too — one huge program must not eat the memory of the house.
  *
  * @depends node:crypto
- * @usedBy shared/code-mode, agent/code-mode
+ * @usedBy agent/code-mode
  * @exports CODE_CACHE_VERSION, CODE_CACHE_LIMITS, createCodeCache, codeCacheKey,
  *          codeCacheStats
  * @ai.tags house, code-mode, cache, memory
  * @ai.hint io
  * @changed 2026-12-02 The cache of the programs: the text of a program lives in the memory
  *                       of the process, and may be run again without being written again.
+ * @changed 2026-12-02 The value of the entry may be anything: the house keeps the ready
+ *                       program, not just its text.
  */
 
 import { createHash } from 'node:crypto';
@@ -92,8 +94,9 @@ export function codeCacheKey(code, tools = null, version = CODE_CACHE_VERSION) {
  * @param {{ ttlMs?: number, maxEntries?: number, maxBytes?: number,
  *   maxProgramBytes?: number, now?: Function }} [options]
  *   `now` is the source of time: `Date.now` by default. It is here for the tests.
- * @returns {{ get: Function, put: Function, has: Function, remove: Function,
- *   clear: Function, size: Function, bytes: Function, stats: Function }}
+ * @returns {{ get: Function, put: Function, getValue: Function, putValue: Function,
+ *   has: Function, remove: Function, clear: Function, size: Function, bytes: Function,
+ *   stats: Function }}
  * @exports
  * @ai.hint io
  */
@@ -241,6 +244,65 @@ export function createCodeCache({
                 entries.delete(id);
             }
             entries.set(id, { code: text, bytes: size, at: Number(now()) || 0, uses: 0 });
+            used += size;
+            trim();
+            return true;
+        },
+
+        /**
+         * The value of the program, or null when it is not in the cache.
+         *
+         * The value may be **any**: у скомпилированной программы это `vm.Script`, и он
+         * переиспользуется следующим прогоном — компиляция стоит 0.002 мс, а вот
+         * поднятие воркера — десять.
+         *
+         * @param {string} key
+         * @returns {unknown|null}
+         */
+        getValue: (key) => {
+            sweep();
+            const id = String(key ?? '');
+            const found = entries.get(id);
+            if (found === undefined) {
+                misses += 1;
+                return null;
+            }
+            // The fresh entry goes to the end: it is used more often, and it outlives
+            // its neighbours.
+            entries.delete(id);
+            found.uses += 1;
+            found.at = Number(now()) || 0;
+            entries.set(id, found);
+            hits += 1;
+            return found.code;
+        },
+
+        /**
+         * Keep a **value** of the program: the compiled script, or что угодно.
+         *
+         * Ключ и вес — те же, что у текста: программа та же, и весит она столько же.
+         * Значение может быть любым: скомпилированный `vm.Script` лежит здесь и
+         * переиспользуется следующим прогоном.
+         *
+         * @param {string} key
+         * @param {unknown} value the value of the program
+         * @param {number} [bytes] the weight of the value, если он не текст
+         * @returns {boolean} whether the value was kept
+         */
+        putValue: (key, value, bytes = null) => {
+            if (value === null || value === undefined) return false;
+            const size = Number.isSafeInteger(bytes) && bytes >= 0
+                ? bytes
+                : Buffer.byteLength(String(value ?? ''), 'utf8');
+            if (size > capProgram) return false;
+            sweep();
+            const id = String(key ?? '');
+            const old = entries.get(id);
+            if (old) {
+                used -= old.bytes;
+                entries.delete(id);
+            }
+            entries.set(id, { code: value, bytes: size, at: Number(now()) || 0, uses: 0 });
             used += size;
             trim();
             return true;

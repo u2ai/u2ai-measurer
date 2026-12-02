@@ -29,18 +29,20 @@
  *   The repair is a narrow request to the model — the program, the cause and the output
  *   — so it costs little and does not touch the context of the role.
  *
- * @depends shared/code-mode, agent/code-repair, agent/tools
+ * @depends shared/code-mode, agent/code-repair, shared/code-cache, agent/tools
  * @usedBy agent/tool-specs, roles/index
  * @exports CODE_MODE_TOOL, codeModeToolSpec, codeModeInstruction, createCodeModeRunner,
- *          codeModeBudgetFor
+ *          codeModeBudgetFor, codeModeCacheKey, codeModeCacheStats
  * @ai.tags house, code-mode, agent, sandbox
  * @ai.hint io
  * @changed 2026-11-30 Программа знает свою цель: purpose, goal и expected едут с ней.
  * @changed 2026-12-02 Закон трёх попыток: провал чинит модель, ходы роли не тратятся.
+ * @changed 2026-12-02 Кеш программ: готовая программа живёт в памяти процесса.
  */
 
 import { CODE_MODE_LIMITS, runCodeModeWorker, createCodeModeSpec } from '../shared/code-mode.js';
 import { CODE_REPAIR_ATTEMPTS } from './code-repair.js';
+import { createCodeCache, codeCacheKey, codeCacheStats } from '../shared/code-cache.js';
 
 /** The name of the tool that runs a program of the model. */
 export const CODE_MODE_TOOL = 'code_mode';
@@ -53,6 +55,47 @@ export const CODE_MODE_TOOL = 'code_mode';
  * in a budget nobody set.
  */
 const FORBIDDEN_IN_CODE = Object.freeze(['subagent', 'code_mode', 'ask_user']);
+
+/**
+ * The cache of the programs of the house.
+ *
+ * Он **общий для пакета**: программа, которую дом уже знает, не переписывается и не
+ * собирается заново. Кеш живёт в памяти процесса, и его видит и следующая роль, и
+ * следующая попытка того же прогона.
+ */
+const houseCache = createCodeCache();
+
+/**
+ * The key of a program in the cache of the house.
+ *
+ * The key holds the **text of the program**, the **set of its tools** and the **note**
+ * that rides at its head — the purpose, the goal and the standards of the work. The note
+ * is part of the program, and программа с другой целью есть другая программа.
+ *
+ * @param {string} code the text of the program
+ * @param {Array<{ name: string }>} tools the catalogue of the program
+ * @param {string} note the note at the head of the program
+ * @returns {string}
+ * @exports
+ * @ai.hint pure
+ */
+export function codeModeCacheKey(code, tools = [], note = '') {
+    const names = (Array.isArray(tools) ? tools : [])
+        .map((tool) => String(tool?.name ?? '').trim())
+        .filter(Boolean);
+    return codeCacheKey(`${String(note ?? '')}\n${String(code ?? '')}`, names);
+}
+
+/**
+ * The report of the cache of the programs: how much it holds and how often it helped.
+ *
+ * @returns {{ entries: number, bytes: number, hits: number, misses: number }}
+ * @exports
+ * @ai.hint pure
+ */
+export function codeModeCacheStats() {
+    return codeCacheStats(houseCache);
+}
 
 /**
  * The spec of the tool of Code Mode, as the model sees it.
@@ -334,6 +377,7 @@ export function createCodeModeRunner({
     repair = null,
     maxAttempts = CODE_REPAIR_ATTEMPTS,
     useVfs = false,
+    cache = null,
 } = {}) {
     /**
      * The catalogue of the tools the program may call.
@@ -410,9 +454,26 @@ export function createCodeModeRunner({
          * @returns {Promise<object>} the report of the run
          */
         const attemptRun = async (source) => {
-            const program = note
-                ? `/*\n${note.replace(/\*\//g, '* /')}\n*/\n\n${source}`
-                : source;
+            // **The cache of the programs.** The key is the text of the program itself and
+            // the set of its tools: the same program with the same surroundings is the
+            // same program, whatever the model called it. The cache lives in the memory
+            // of the process, and the next call reuses it — and the next attempt of this
+            // very run does too.
+            //
+            // The cache holds the **ready program** — with the purpose and the goal in
+            // the comment at its head. The note is the same for every attempt, and
+            // building it again each time is work without a reason.
+            const key = codeModeCacheKey(source, catalogue(), note);
+            const store = cache ?? houseCache;
+            let program = store.getValue(key);
+            // The house knew this program before: it did not build it again.
+            if (program) cached = true;
+            if (!program) {
+                program = note
+                    ? `/*\n${note.replace(/\*\//g, '* /')}\n*/\n\n${source}`
+                    : source;
+                store.putValue(key, program, Buffer.byteLength(program, 'utf8'));
+            }
             const spec = createCodeModeSpec({
                 code: program,
                 tools: catalogue(),
@@ -422,6 +483,9 @@ export function createCodeModeRunner({
                 facilityDescriptions: facilityDescriptions ?? null,
                 // The virtual file system: node:vfs в памяти, с формой node:fs.
                 vfs: useVfs === true,
+                // The key of the program in the cache: воркер узнает по нему, что
+                // программа уже знана дому.
+                cacheKey: key,
             });
             // The caller may read what the program was told before it runs.
             if (typeof onSpec === 'function') {
@@ -458,6 +522,8 @@ export function createCodeModeRunner({
         let report = null;
         /** @type {string[]} */
         const failures = [];
+        // The house knew this program before: it did not build it again.
+        let cached = false;
         for (let attempt = 1; attempt <= attempts; attempt += 1) {
             report = await attemptRun(source);
             if (report.ok) break;
@@ -512,6 +578,7 @@ export function createCodeModeRunner({
             'The program ran.',
             said ? `Its purpose: ${said}.` : '',
             failures.length ? `It took ${failures.length + 1} attempts: the first ones failed and were repaired.` : '',
+            cached ? 'The house knew this program already and did not build it again.' : '',
             used.length ? `The tools it called: ${used.join(', ')}.` : 'It called no tool.',
             report.output ? `The output of the program:\n${report.output}` : '',
             report.error ? `The errors of the program:\n${report.error}` : '',
