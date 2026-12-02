@@ -518,13 +518,36 @@ Inside the program:
 | `fs` | A file system in the memory: `readFile`, `writeFile`, `readdir`, `stat`, `mkdir`, `unlink`. |
 | `shared` | The shared block of the run: `shared.view` is a byte view of it, one memory with the parent. |
 | `allocate(bytes)` | A block of memory — 1 GB, 2 GB, 4 GB, 8 GB. The pages are taken when the bytes are written. |
-| `library.call(path, args)` | The libraries of the house: `canvas` and the wasm of ImageMagick. |
+| `library.call(path, args)` | The libraries of the house: the native ones (`canvas`, the wasm of ImageMagick) and the plain-data ones (`math`, `pixels`, `colors`, `formats`). |
+| `vfs` | The virtual file system: `node:fs` in the memory, with the whole shape of it. |
 | `console.log` | The output of the program, which comes back to the model with the answer. |
 
 The realm has no `process`, no `require` and no network, and it cannot load a module at all: the
 libraries are reached by name and by member, over a facade that carries data both ways and
 nothing else. A native object stays on this side of the border and the program holds an
 opaque id for it.
+
+The libraries of plain data — `math`, `pixels`, `colors`, `formats` — hold no native objects at
+all: a matrix goes in as an array of arrays and comes back as an array of arrays, a picture
+travels in base64. There is no id in them, and nothing to unwrap.
+
+```js
+const mean = await library.call('math.mean', [[1, 2, 3]]);   // the house counts, the model does not guess
+const oklch = await library.call('colors.convert', [{ text: '#ff0000', space: 'oklch' }]);
+```
+
+**Считай, а не выдумывай:** a model that writes out an arithmetic by hand is wrong often enough
+to matter. And the colours of the house know every space: two spellings of the same red become
+one number.
+
+**The law of three attempts.** A program may fail, and the failure has a readable cause. So the
+house asks the model to repair the program and runs it again — three attempts in all, inside one
+call of the tool, and the turns of the role are not spent.
+
+**The virtual file system** (`vfs`) is `node:vfs` of Node.js: a file system in the memory with
+the whole shape of `node:fs`, from which modules are loaded. It is not the RAM of the house:
+the RAM is the data of the program, the VFS is a real file system. The module of Node.js is
+experimental, и `vfs.available` говорит, есть он или нет.
 
 Code Mode is a **write**: the program calls the tools of the measurer, and the measurer writes
 the files. It stands behind the write gate like any other write, and the turn that carries it
