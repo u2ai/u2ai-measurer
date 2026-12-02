@@ -24,16 +24,23 @@
  *   behind, the files and their exact paths. These travel with the program into its
  *   text, so the program is written against a stated goal and not against a guess.
  *
- * @depends shared/code-mode, agent/tools
+ *   A program may fail, and the house does not give up at the first failure: the **law
+ *   of three attempts**. The model repairs the program and it runs again, twice at most.
+ *   The repair is a narrow request to the model — the program, the cause and the output
+ *   — so it costs little and does not touch the context of the role.
+ *
+ * @depends shared/code-mode, agent/code-repair, agent/tools
  * @usedBy agent/tool-specs, roles/index
  * @exports CODE_MODE_TOOL, codeModeToolSpec, codeModeInstruction, createCodeModeRunner,
  *          codeModeBudgetFor
  * @ai.tags house, code-mode, agent, sandbox
  * @ai.hint io
  * @changed 2026-11-30 Программа знает свою цель: purpose, goal и expected едут с ней.
+ * @changed 2026-12-02 Закон трёх попыток: провал чинит модель, ходы роли не тратятся.
  */
 
 import { CODE_MODE_LIMITS, runCodeModeWorker, createCodeModeSpec } from '../shared/code-mode.js';
+import { CODE_REPAIR_ATTEMPTS } from './code-repair.js';
 
 /** The name of the tool that runs a program of the model. */
 export const CODE_MODE_TOOL = 'code_mode';
@@ -241,17 +248,30 @@ export function codeModeBudgetFor(cap = null, writing = false, { factor = 2, cei
  * The runner holds the executor of the parent and the catalogue of the tools the program
  * may call. Every call of the program travels back here and is run by the executor.
  *
+ * **The law of three attempts.** A program may fail, and a failure with a readable cause
+ * is a mistake, not a disaster. So the runner does not stop at the first failure: it
+ * asks the model to repair the program and runs it again. Three attempts in all; after
+ * that the cause is a mistake of the task, and no fourth attempt will find it.
+ *
+ * The repair is a **narrow request to the model**: the text of the program, the reason of
+ * the failure and the output of the run — nothing else. The history of the role does not
+ * travel with it, so the repair costs little and does not pollute the context of the role.
+ *
  * @param {{ execute?: Function|null, specs?: object[], tools?: string[],
  *   timeoutMs?: number, onEvent?: Function|null, signal?: AbortSignal|null,
  *   shared?: SharedArrayBuffer|null, facilities?: object|null,
  *   facilityDescriptions?: object|null, purposeGuides?: Function|null,
- *   onSpec?: Function|null }} options
+ *   onSpec?: Function|null, repair?: Function|null, maxAttempts?: number }} options
  *   `execute` runs a tool of the parent: `async (name, args) => text`.
  *   `facilities` is the map of the calls the host offers; `facilityDescriptions` says what
  *   every one of them takes.
  *   `purposeGuides` answers with the standards of a purpose: `async (purpose) => text`.
  *   `onSpec` sees the spec of the program before it runs: the caller may read what the
  *   program was told.
+ *   `repair` repairs a broken program: `async ({ code, reason, output, error, attempt })`
+ *   answers with the new text of the program, or with `null` when it cannot be repaired.
+ *   Without it there is one attempt only.
+ *   `maxAttempts` — how many attempts the program gets: three by default.
  * @returns {(args: object) => Promise<string>}
  * @exports
  * @ai.hint io
@@ -268,6 +288,8 @@ export function createCodeModeRunner({
     facilityDescriptions = null,
     purposeGuides = null,
     onSpec = null,
+    repair = null,
+    maxAttempts = CODE_REPAIR_ATTEMPTS,
 } = {}) {
     /**
      * The catalogue of the tools the program may call.
@@ -294,6 +316,10 @@ export function createCodeModeRunner({
         }
         return out;
     };
+
+    const attempts = Number.isSafeInteger(maxAttempts) && maxAttempts > 0
+        ? maxAttempts
+        : CODE_REPAIR_ATTEMPTS;
 
     return async function run(args = {}) {
         const code = String(args?.code ?? '');
@@ -325,9 +351,6 @@ export function createCodeModeRunner({
         const note = [guides ? `The standards of this purpose:\n\n${guides}` : '', task]
             .filter(Boolean)
             .join('\n\n');
-        const program = note
-            ? `/*\n${note.replace(/\*\//g, '* /')}\n*/\n\n${code}`
-            : code;
         // The facilities of the host: the calls the house offers and the libraries do not —
         // the API of the pictures, for one. The functions behind them live in the parent,
         // so the call travels back there over the frame protocol.
@@ -335,40 +358,90 @@ export function createCodeModeRunner({
         const facilityNames = facilityMap
             ? Object.keys(facilityMap).map((item) => String(item).trim()).filter(Boolean)
             : [];
-        const spec = createCodeModeSpec({
-            code: program,
-            tools: catalogue(),
-            timeoutMs: wanted,
-            shared: shared ?? null,
-            facilities: facilityNames,
-            facilityDescriptions: facilityDescriptions ?? null,
-        });
-        // The caller may read what the program was told before it runs.
-        if (typeof onSpec === 'function') {
-            try {
-                onSpec(spec);
-            } catch {
-                // The caller wanted to look, and its look failed: the program runs anyway.
+
+        /**
+         * Run one attempt of the program.
+         *
+         * @param {string} source the text of the program
+         * @returns {Promise<object>} the report of the run
+         */
+        const attemptRun = async (source) => {
+            const program = note
+                ? `/*\n${note.replace(/\*\//g, '* /')}\n*/\n\n${source}`
+                : source;
+            const spec = createCodeModeSpec({
+                code: program,
+                tools: catalogue(),
+                timeoutMs: wanted,
+                shared: shared ?? null,
+                facilities: facilityNames,
+                facilityDescriptions: facilityDescriptions ?? null,
+            });
+            // The caller may read what the program was told before it runs.
+            if (typeof onSpec === 'function') {
+                try {
+                    onSpec(spec);
+                } catch {
+                    // The caller wanted to look, and its look failed: the program runs anyway.
+                }
             }
+            return await runCodeModeWorker({
+                spec: spec,
+                onCall: async (call) => {
+                    if (typeof execute !== 'function') {
+                        throw new Error('This run has no executor for the tools.');
+                    }
+                    return await execute(call.name, call.arguments ?? {});
+                },
+                onFacility: async (path, args) => {
+                    const facility = facilityMap?.[path];
+                    if (typeof facility !== 'function') {
+                        throw new Error(`There is no facility named ${path}.`);
+                    }
+                    return await facility(args ?? {});
+                },
+                onEvent,
+                signal,
+            });
+        };
+
+        // **Закон трёх попыток.** Провал — это ошибка с читаемой причиной, а не катастрофа.
+        // Дом даёт модели три попытки: провал → починка → снова. Починку делает сама
+        // модель, узким запросом, — ходы роли при этом не тратятся.
+        let source = code;
+        let report = null;
+        /** @type {string[]} */
+        const failures = [];
+        for (let attempt = 1; attempt <= attempts; attempt += 1) {
+            report = await attemptRun(source);
+            if (report.ok) break;
+            const why = report.reason === 'timeout'
+                ? `The program did not finish in ${wanted} ms. It was stopped.`
+                : (report.error || 'The program failed.');
+            failures.push(`Attempt ${attempt}: ${why}`);
+            // The last attempt is the last one: there is nobody to repair it.
+            if (attempt >= attempts) break;
+            // Without a repairer there is nobody to fix the program: the house says so and
+            // stops, instead of running the same broken program again and again.
+            if (typeof repair !== 'function') break;
+            let fixed = null;
+            try {
+                fixed = await repair({
+                    code: source,
+                    reason: why,
+                    output: report.output ?? '',
+                    error: report.error ?? '',
+                    attempt: attempt + 1,
+                    maxAttempts: attempts,
+                });
+            } catch {
+                // The repair itself failed: the house stops at the cause of the failure.
+                break;
+            }
+            const repaired = typeof fixed === 'string' ? fixed : (fixed?.code ?? '');
+            if (!repaired.trim() || repaired.trim() === source.trim()) break;
+            source = repaired;
         }
-        const report = await runCodeModeWorker({
-            spec: spec,
-            onCall: async (call) => {
-                if (typeof execute !== 'function') {
-                    throw new Error('This run has no executor for the tools.');
-                }
-                return await execute(call.name, call.arguments ?? {});
-            },
-            onFacility: async (path, args) => {
-                const facility = facilityMap?.[path];
-                if (typeof facility !== 'function') {
-                    throw new Error(`There is no facility named ${path}.`);
-                }
-                return await facility(args ?? {});
-            },
-            onEvent,
-            signal,
-        });
 
         if (!report.ok) {
             const reason = report.reason === 'timeout'
@@ -376,8 +449,11 @@ export function createCodeModeRunner({
                 : (report.error || 'The program failed.');
             return [
                 `The program did not run: ${reason}`,
+                failures.length > 1 ? `The attempts:\n${failures.join('\n')}` : '',
                 report.output ? `The output before the failure:\n${report.output}` : '',
-                'Fix the program and call it again.',
+                failures.length > 1
+                    ? 'The program failed three times. Do not call it again: the cause is in the task, not in the code.'
+                    : 'Fix the program and call it again.',
             ].filter(Boolean).join('\n');
         }
 
@@ -389,6 +465,7 @@ export function createCodeModeRunner({
         return [
             'The program ran.',
             said ? `Its purpose: ${said}.` : '',
+            failures.length ? `It took ${failures.length + 1} attempts: the first ones failed and were repaired.` : '',
             used.length ? `The tools it called: ${used.join(', ')}.` : 'It called no tool.',
             report.output ? `The output of the program:\n${report.output}` : '',
             report.error ? `The errors of the program:\n${report.error}` : '',

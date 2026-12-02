@@ -31,6 +31,7 @@ import { mapFiles } from './run-map.js';
 import { writeFileAtomic } from '../shared/house.js';
 import { createLineReader } from '../shared/child-log.js';
 import { createCodeModeRunner } from './code-mode.js';
+import { repairProgram } from './code-repair.js';
 import { accessFacilities, accessFacilityDescriptions } from '../access/facility.js';
 import { createAccess } from '../access/index.js';
 
@@ -261,7 +262,7 @@ export function mcpToolEntries(connections = []) {
  *   notify?: ((event: object) => void)|null }} opts
  * @returns {{ execute: (name: string, args: object) => Promise<string>, specs: object[], setWriteDirs: Function, writeDirs: Function }}
  */
-export function createToolset({ root, config, role = null, mcp = [], writeDirs = null, env = process.env, packageRoot = PACKAGE_ROOT, context = null, map = null, scratch = null, notify = null }) {
+export function createToolset({ root, config, role = null, mcp = [], writeDirs = null, env = process.env, packageRoot = PACKAGE_ROOT, context = null, map = null, scratch = null, notify = null, repairClient = null, repairModel = null, repairEffort = null }) {
     const mcpTools = mcpToolEntries(mcp);
     const mcpSpecs = mcpTools.map((entry) => ({
         type: 'function',
@@ -713,6 +714,21 @@ export function createToolset({ root, config, role = null, mcp = [], writeDirs =
                     notify,
                     facilities,
                     facilityDescriptions: accessFacilityDescriptions(),
+                    // **Закон трёх попыток.** Провал программы чинит модель: дом спрашивает
+                    // её узким запросом и запускает починенную программу снова.
+                    repair: repairClient?.responses?.create
+                        ? async ({ code, reason, output, error, attempt }) => await repairProgram({
+                            client: repairClient,
+                            model: typeof repairModel === 'function' ? repairModel() : repairModel,
+                            effort: typeof repairEffort === 'function' ? repairEffort() : repairEffort,
+                            code,
+                            reason,
+                            output,
+                            error,
+                            attempt,
+                            notify,
+                        })
+                        : null,
                 });
                 return await runner(args ?? {});
             }

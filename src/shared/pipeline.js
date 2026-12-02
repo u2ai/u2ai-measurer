@@ -271,6 +271,11 @@ export async function runPipeline({
         notify,
         writeDirs: [outputDir],
         scratch: path.join(workDir, 'scratch'),
+        // **Починка программы.** Закон трёх попыток: провал программы чинит модель,
+        // и чинит она её сама — узким запросом, без инструментов и без схемы.
+        repairClient: client,
+        repairModel: model ?? null,
+        repairEffort: effort ?? null,
     });
 
     const roles = createRoleRunner({
