@@ -533,6 +533,17 @@ const REALM_SCRIPT = `(function (host) {
         writeFileSync: (target, bytes) => {
             host.vfsWriteSync(String(target ?? ''), toBase64(Uint8Array.from(bytes ?? [])));
         },
+        // **Текст — отдельно от байтов,** и здесь тоже: превращение строки в массив байт
+        // даёт коды символов, а не UTF-8.
+        writeTextSync: (target, text) => {
+            host.vfsWriteTextSync(String(target ?? ''), String(text ?? ''));
+        },
+        readTextSync: (target) => {
+            const bytes = fromBase64(host.vfsReadSync(String(target ?? '')));
+            let out = '';
+            for (const byte of bytes) out += String.fromCharCode(byte);
+            return out;
+        },
         readdirSync: (target) => JSON.parse(host.vfsReaddirSync(String(target ?? ''))),
         mkdirSync: (target, options) => {
             host.vfsMkdirSync(String(target ?? ''), options?.recursive === true);
@@ -822,16 +833,23 @@ export async function runCodeMode({
             fs.rmSync(vfsTarget(vfs, target), { recursive: recursive === true });
         },
         vfsTruncate: async (target, length) => { fs.truncateSync(vfsTarget(vfs, target), length); },
-        vfsReadSync: (target) => Buffer.from(vfs.instance.readFileSync(vfsPath(target))).toString('base64'),
+        // **The synchronous calls go through the mount point too.** После монтирования
+        // сам экземпляр VFS отвечает `ENOENT` на свой корень, и синхронные вызовы не
+        // исключение. Они идут тем же путём, что и асинхронные.
+        vfsReadSync: (target) => vfsReadBytes(vfs, target).toString('base64'),
         vfsWriteSync: (target, b64) => {
-            vfs.instance.writeFileSync(vfsPath(target), new Uint8Array(Buffer.from(String(b64), 'base64')));
+            vfsWriteBytes(vfs, target, new Uint8Array(Buffer.from(String(b64), 'base64')));
         },
-        vfsReaddirSync: (target) => JSON.stringify(vfs.instance.readdirSync(vfsPath(target))),
+        // **Текст как текст,** и в синхронной форме тоже.
+        vfsWriteTextSync: (target, text) => {
+            fs.writeFileSync(vfsTarget(vfs, target), Buffer.from(String(text ?? ''), 'utf8'));
+        },
+        vfsReaddirSync: (target) => JSON.stringify(vfsReaddir(vfs, target)),
         vfsMkdirSync: (target, recursive) => {
-            vfs.instance.mkdirSync(vfsPath(target), { recursive: recursive === true });
+            fs.mkdirSync(vfsTarget(vfs, target), { recursive: recursive === true });
         },
-        vfsExistsSync: (target) => String(vfs.instance.existsSync(vfsPath(target))),
-        vfsStatSync: (target) => JSON.stringify(vfs.instance.statSync(vfsPath(target))),
+        vfsExistsSync: (target) => String(fs.existsSync(vfsTarget(vfs, target))),
+        vfsStatSync: (target) => JSON.stringify(vfsStat(vfs, target)),
         // The buffer of the house: the realm makes its own view over it.
         sharedBuffer: () => cache.buffer,
         // The data of the block starts after the word that holds its length.
