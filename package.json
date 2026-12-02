@@ -47,10 +47,14 @@
     "@toon-format/toon": "^4.4.0",
     "canvas": "^4.0.0-rc3",
     "culori": "^4.0.2",
+    "gl-matrix": "^3.4.4",
     "json-6": "^1.1.7",
     "json5": "^2.2.3",
     "jsox": "^1.2.128",
-    "sharp": "^0.35.5",
+    "ml-matrix": "^6.15.1",
+    "pixelmatch": "^8.0.0",
+    "pngjs": "^7.0.0",
+    "sharp": "^0.35.6",
     "terminal-kit": "^3.1.4",
     "yaml": "^2.9.1"
   },
@@ -59,7 +63,11 @@
     "canvas@4.0.0-rc3": true
   },
   "optionalDependencies": {
-    "@imagemagick/magick-wasm": "^0.0.46"
+    "@imagemagick/magick-wasm": "^0.0.46",
+    "@stdlib/math-base-special-erf": "^0.2.6",
+    "@stdlib/math-base-special-erfc": "^0.2.5",
+    "@stdlib/math-base-special-gamma": "^0.3.1",
+    "@stdlib/math-base-special-gammaln": "^0.3.1"
   },
   "exports": {
     ".": "./index.js",

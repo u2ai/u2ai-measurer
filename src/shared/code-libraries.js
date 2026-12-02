@@ -23,10 +23,34 @@
  *
  * @depends none
  * @usedBy shared/code-mode, agent/code-mode
- * @exports LIBRARY_NAMES, libraryCatalog, createLibraryBridge, libraryAvailable
+ * @exports LIBRARY_NAMES, FACADE_LIBRARIES, libraryCatalog, createLibraryBridge,
+ *          libraryAvailable, libraryModule
  * @ai.tags house, code-mode, libraries, canvas, magick, openvector
  * @ai.hint io
  */
+
+import {
+    MATH_NAMES,
+    MATRIX_NAMES,
+    MATH_FUNCTIONS,
+    MATRIX_FUNCTIONS,
+} from './code-math.js';
+import { PIXEL_NAMES, PIXEL_FUNCTIONS } from './code-pixels.js';
+import { COLOR_NAMES, COLOR_FUNCTIONS } from './code-colors.js';
+import { FORMAT_NAMES, formatParse, formatEncode, formatDetect, formatBest, formatShape } from './code-formats.js';
+
+/**
+ * The names of the formats of the house: json, json5, json6, jsox, toon, yaml.
+ *
+ * They are the **форматы**, а не операции: формат — это аргумент операции `encode`.
+ * The catalogue of the library names the operations, and the model knows the formats
+ * from the house itself.
+ *
+ * @type {ReadonlyArray<string>}
+ * @exports
+ * @ai.hint pure
+ */
+export const HOUSE_FORMATS = FORMAT_NAMES;
 
 /**
  * The libraries the house knows.
@@ -34,7 +58,59 @@
  * Each one is loaded lazily and only when the package really has it: the wasm of
  * ImageMagick is a big file, and a package without it must not pay for it.
  */
-export const LIBRARY_NAMES = Object.freeze(['canvas', 'magick', 'openvector']);
+export const LIBRARY_NAMES = Object.freeze([
+    'canvas',
+    'magick',
+    'openvector',
+    'math',
+    'pixels',
+    'colors',
+    'formats',
+]);
+
+/**
+ * The libraries whose calls are made through a **facade of plain data**.
+ *
+ * Some libraries do not fit the shape of a native library: a matrix of `ml-matrix` has
+ * its own prototype, and программа должна работать с **плоскими данными**: матрица
+ * входит массивом массивов и выходит массивом массивов.
+ *
+ * Поэтому у таких библиотек нет «сырых» вызовов: у них есть **список функций**, и
+ * мост зовёт их по имени, передавая плоские данные. Ничего из библиотеки через границу
+ * не идёт, и разворачивать ответ нечего.
+ *
+ * @type {Readonly<Record<string, { module: string, names: string[], functions: object }>>}
+ */
+export const FACADE_LIBRARIES = Object.freeze({
+    math: {
+        module: './code-math.js',
+        names: [...MATH_NAMES, ...MATRIX_NAMES],
+        functions: { ...MATH_FUNCTIONS, ...MATRIX_FUNCTIONS },
+    },
+    pixels: {
+        module: './code-pixels.js',
+        names: [...PIXEL_NAMES],
+        functions: { ...PIXEL_FUNCTIONS },
+    },
+    colors: {
+        module: './code-colors.js',
+        names: [...COLOR_NAMES],
+        functions: { ...COLOR_FUNCTIONS },
+    },
+    formats: {
+        module: './code-formats.js',
+        // The operations of the formats are five, а не шесть форматов: формат — это
+        // аргумент операции `encode`, а не отдельный вызов.
+        names: ['parse', 'encode', 'detect', 'best', 'shape'],
+        functions: {
+            parse: (text) => formatParse(text),
+            encode: (value, format) => formatEncode(value, format),
+            detect: (text) => formatDetect(text),
+            best: (value) => formatBest(value),
+            shape: (value) => formatShape(value),
+        },
+    },
+});
 
 /**
  * The modules behind the names, and the way each of them is loaded.
@@ -128,6 +204,41 @@ async function callMember(fn, owner, args) {
 const loaded = new Map();
 
 /**
+ * The facades that are loaded, by name.
+ *
+ * @type {Map<string, Promise<object|null>>}
+ */
+const facades = new Map();
+
+/**
+ * The facade of a library of plain data, when the house has it.
+ *
+ * The facade is a **список функций**: у неё нет ни одной «сырой» функции библиотеки,
+ * и мост зовёт её по имени, передавая плоские данные. Поэтому программа не может
+ * случайно вызвать член модуля и не может получить оттуда объект с прототипом.
+ *
+ * @param {string} name the name of the library
+ * @returns {Promise<object|null>} the facade, or null when the library is not there
+ */
+async function facadeOf(name) {
+    const key = String(name ?? '').trim();
+    const facade = FACADE_LIBRARIES[key];
+    if (!facade) return null;
+    if (facades.has(key)) return facades.get(key);
+    const promise = (async () => {
+        try {
+            const module = await import(facade.module);
+            return { names: facade.names, functions: facade.functions, module };
+        } catch {
+            // The module of the facade is broken: the library is not there.
+            return null;
+        }
+    })();
+    facades.set(key, promise);
+    return promise;
+}
+
+/**
  * The module of a library, when the package has it.
  *
  * @param {string} name the name of the library
@@ -140,7 +251,8 @@ export async function libraryModule(name) {
     if (!LIBRARY_NAMES.includes(key)) return null;
     if (loaded.has(key)) return loaded.get(key);
     const loader = LOADERS[key];
-    if (!loader) return null;
+    // A facade has no raw module: its functions are the library.
+    if (!loader) return facadeOf(key);
     const promise = (async () => {
         try {
             return await loader();
@@ -180,11 +292,26 @@ export async function libraryAvailable(name) {
 export async function libraryCatalog() {
     const out = [];
     for (const name of LIBRARY_NAMES) {
+        // A facade names its own operations: they are the ones the program may call.
+        // The raw module behind it — это деталь, и программе она не нужна.
+        const facade = FACADE_LIBRARIES[name];
+        if (facade) {
+            const module = await facadeOf(name);
+            out.push({
+                name,
+                available: Boolean(module),
+                operations: [...facade.names].sort(),
+                // The facade takes and gives plain data: у него нет хэндлов.
+                plain: true,
+            });
+            continue;
+        }
         const module = await libraryModule(name);
         out.push({
             name,
             available: Boolean(module),
             operations: module ? operationsOf(module) : [],
+            plain: false,
         });
     }
     return out;
@@ -225,6 +352,45 @@ function isPlainObject(value) {
     if (!value || typeof value !== 'object') return false;
     const proto = Object.getPrototypeOf(value);
     return proto === Object.prototype || proto === null;
+}
+
+/**
+ * The data of a value with its own prototype: its own fields, unfolded.
+ *
+ * A matrix of `ml-matrix` is an object с прототипом `Matrix`, и её собственные поля —
+ * `data`, `rows`, `columns`. Это **данные**, а не нативный хэндл: программа должна
+ * прочитать матрицу, а не получить id.
+ *
+ * Разворот идёт по **собственным** полям объекта — так поля прототипа (методы) в ответ
+ * не попадают. Значения разворачиваются рекурсивно, и то, что развернуть нельзя,
+ * становится короткой запиской.
+ *
+ * @param {unknown} value the value
+ * @param {number} [depth] how deep the unfolding goes
+ * @returns {object} the data of the value
+ * @ai.hint pure
+ */
+function dataOf(value, depth = 0) {
+    if (depth > 4) return '[deep]';
+    if (value === null || value === undefined) return null;
+    const kind = typeof value;
+    if (kind === 'string' || kind === 'number' || kind === 'boolean') return value;
+    if (kind === 'bigint') return String(value);
+    if (kind === 'function') return '[function]';
+    if (kind === 'symbol') return String(value);
+    if (value instanceof Uint8Array || Buffer.isBuffer(value)) {
+        return { bytes: Buffer.from(value).toString('base64') };
+    }
+    if (Array.isArray(value)) {
+        return value.slice(0, 256).map((item) => dataOf(item, depth + 1));
+    }
+    if (value instanceof Date) return value.toISOString();
+    if (typeof value !== 'object') return null;
+    const out = {};
+    for (const [key, item] of Object.entries(value)) {
+        out[key] = dataOf(item, depth + 1);
+    }
+    return out;
 }
 
 /**
@@ -341,9 +507,14 @@ export function createLibraryBridge({
      * serialized, and what cannot be serialized becomes a short note.
      *
      * @param {unknown} value the value the library returned
+     * @param {boolean} [data] is the answer **data** and not a handle?
+     *   The libraries of the data answer with values that have their own prototype: a
+     *   matrix of `ml-matrix`, a structure of `gl-matrix`. Such a value is not a native
+     *   handle — it is data, and the program must see it. So it is unfolded into a
+     *   plain structure instead of becoming an id.
      * @returns {unknown} the plain data of the answer
      */
-    const plain = (value) => {
+    const plain = (value, data = false) => {
         if (value === null || value === undefined) return null;
         const kind = typeof value;
         if (kind === 'string' || kind === 'number' || kind === 'boolean') return value;
@@ -353,7 +524,7 @@ export function createLibraryBridge({
         if (value instanceof Uint8Array) return { bytes: Buffer.from(value).toString('base64') };
         if (value instanceof ArrayBuffer) return { bytes: Buffer.from(new Uint8Array(value)).toString('base64') };
         if (Buffer.isBuffer(value)) return { bytes: value.toString('base64') };
-        if (Array.isArray(value)) return value.slice(0, 256).map((item) => plain(item));
+        if (Array.isArray(value)) return value.slice(0, 256).map((item) => plain(item, data));
         if (value instanceof Date) return value.toISOString();
         // A native object — a canvas, a document, a session — stays on this side.
         if (typeof value === 'object') {
@@ -370,10 +541,14 @@ export function createLibraryBridge({
             if (isPlainObject(value)) {
                 const out = {};
                 for (const [key, item] of Object.entries(value)) {
-                    out[key] = plain(item);
+                    out[key] = plain(item, data);
                 }
                 return out;
             }
+            // **Данные с собственным прототипом.** Матрица `ml-matrix` и структура
+            // `gl-matrix` — не нативные хэндлы: программа должна прочитать их. Их
+            // собственные поля — это данные, и они разворачиваются в plain-структуру.
+            if (data) return dataOf(value);
             // The id of the handle is the id itself, so the program can use it in the path
             // of the next call without unwrapping it.
             return keep(value);
@@ -414,11 +589,25 @@ export function createLibraryBridge({
         catalog: async () => {
             const out = [];
             for (const name of wanted) {
+                // A facade names its own operations: they are the ones the program may
+                // call. The raw module behind it — это деталь, и программе она не нужна.
+                const facade = FACADE_LIBRARIES[name];
+                if (facade) {
+                    const module = await facadeOf(name);
+                    out.push({
+                        name,
+                        available: Boolean(module),
+                        operations: [...facade.names].sort(),
+                        plain: true,
+                    });
+                    continue;
+                }
                 const module = await libraryModule(name);
                 out.push({
                     name,
                     available: Boolean(module),
                     operations: module ? operationsOf(module) : [],
+                    plain: false,
                 });
             }
             // The facilities of the host: the things the house has and the libraries do
@@ -505,11 +694,36 @@ export function createLibraryBridge({
                 if (!wanted.includes(library)) {
                     return JSON.stringify({ ok: false, error: `the library ${library} is not available here` });
                 }
+                const member = text.slice(dot + 1);
+                // **Фасад плоских данных.** У такой библиотеки нет «сырых» членов:
+                // программа зовёт её функцию по имени и передаёт плоские данные.
+                const facade = FACADE_LIBRARIES[library];
+                if (facade) {
+                    const fn = facade.functions[member];
+                    if (typeof fn !== 'function') {
+                        return JSON.stringify({
+                            ok: false,
+                            error: `the library ${library} has no operation named ${member}`,
+                        });
+                    }
+                    // **Аргументы идут как есть.** Фасад сам знает свою форму: одна
+                    // операция — один объект, остальные — позиционные. Мост ничего не
+                    // угадывает и ничего не переименовывает.
+                    const value = await fn(...args);
+                    // Фасад может **отказать**: у него нет картинки, или размер не тот.
+                    // Отказ — это ответ, а не исключение, и программа должна его увидеть.
+                    if (value && typeof value === 'object' && value.ok === false) {
+                        return JSON.stringify({
+                            ok: false,
+                            error: String(value.error ?? 'the operation failed'),
+                        });
+                    }
+                    return JSON.stringify({ ok: true, value: plain(value) });
+                }
                 const module = await libraryModule(library);
                 if (!module) {
                     return JSON.stringify({ ok: false, error: `the library ${library} is not installed` });
                 }
-                const member = text.slice(dot + 1);
                 const parts = member.split('.');
                 let owner = module;
                 for (const part of parts.slice(0, -1)) {
