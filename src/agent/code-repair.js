@@ -196,6 +196,7 @@ export async function repairProgram({
     budget = null,
     signal = null,
     notify = null,
+    contract = null,
 } = {}) {
     if (!client?.responses?.create) {
         return { ok: false, code: '', error: 'This run has no client for the model.' };
@@ -224,6 +225,10 @@ export async function repairProgram({
             stream: false,
             signal,
             onEvent: notify ?? null,
+            // The contract of the role: a system of the house may hand the repair of the
+            // program to its own sub-agent. The contract names the role, and the answer of
+            // the sub-agent comes back as the text of the answer.
+            ...(contract ? { contract } : {}),
         });
     } catch (cause) {
         return {
