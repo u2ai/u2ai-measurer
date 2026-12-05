@@ -1,5 +1,5 @@
 {
-  "name": "@u2ai/measurer",
+  "name": "@u2ai/measure",
   "version": "0.3.0-alpha",
   "description": "AI measurer and designer: measures the geometry, the colours and the typography of a reference picture and turns the measurements into a design guide.",
   "type": "module",
