@@ -27,7 +27,7 @@
  * @ai.hint pure
  */
 
-import { contextBytes, getModelProfile, snapEffort } from './profiles.js';
+import { contextBytes, getModelProfile, snapEffort } from '@u2ai/shared/model';
 
 /** The prefix that names a family of models instead of a model. */
 export const FAMILY_PREFIX = 'family:';

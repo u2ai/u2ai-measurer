@@ -23,7 +23,7 @@
 import path from 'node:path';
 import { PALETTE_SCHEMA } from '../agent/schemas.js';
 import { sampleColors } from '../image/colors.js';
-import { capEffort } from '../model/profiles.js';
+import { capEffort } from '@u2ai/shared/model';
 import { attachImage, attachmentBlock, pictureBlock, splitReferences } from './references.js';
 import { readStageFile, writeStageFile } from './artifacts.js';
 

@@ -16,7 +16,7 @@ export * from './image/sharp.js';
 export * from './image/crop.js';
 export * from './image/colors.js';
 export * from './image/quantizer.js';
-export * from './model/profiles.js';
+export * from '@u2ai/shared/model';
 export * from './model/refs.js';
 export * from './model/trust.js';
 export * from './roles/index.js';

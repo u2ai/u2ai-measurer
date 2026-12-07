@@ -33,7 +33,7 @@ import { instructions as designerInstructions } from './designer.js';
 import { parseResponse, textPart, imagePart } from '../openai/responses.js';
 import { codeModeInstruction } from '../agent/code-mode.js';
 import { withModelFallback } from '../openai/fallback.js';
-import { getModelProfile, maxOutputFor, snapEffort, capEffort } from '../model/profiles.js';
+import { getModelProfile, maxOutputFor, snapEffort, capEffort } from '@u2ai/shared/model';
 import { rankPath, resolveModelRef } from '../model/refs.js';
 import { houseModel, safeEffort, safeModel, isTrusted } from '../model/trust.js';
 import { documentationFor } from '../agent/documentation.js';
@@ -396,7 +396,14 @@ export function createRoleRunner({ client, config = {}, model = null, effort = n
                     tools: activeTools,
                     schema: schemaThisTurn ? schema : null,
                     schemaName: schemaTool ?? 'response',
-                    maxOutputTokens: maxOutputFor(usedModel, config, role.maxOutputTokens, { readOnly: reduced }),
+                    // **The share of a read-only turn is the share of the measurer.**
+                    // The measurer reads many small things, and a turn that only reads
+                    // does not need the whole answer of the model.
+                    maxOutputTokens: maxOutputFor(usedModel, config, role.maxOutputTokens, {
+                        readOnly: reduced,
+                        share: 8,
+                        floor: 1,
+                    }),
                     verbosity: config?.verbosity ?? (reduced ? 'low' : null),
                     effort: role.effort,
                     signal,

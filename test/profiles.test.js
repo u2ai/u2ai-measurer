@@ -8,7 +8,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { MODEL_PROFILES, getModelProfile, maxOutputFor, snapEffort } from '../src/model/profiles.js';
+import { MODEL_PROFILES, getModelProfile, maxOutputFor, snapEffort } from '@u2ai/shared/model';
 
 test('the profile of a model of the house is tuned by the cards of the gateway', () => {
     const gemini = MODEL_PROFILES['google/gemini-4-hydrogen'];
@@ -18,16 +18,16 @@ test('the profile of a model of the house is tuned by the cards of the gateway',
     assert.deepEqual(gemini.efforts, ['low', 'medium', 'high', 'xhigh']);
 
     const minimax = MODEL_PROFILES['minimax/minimax-m3.1-flash'];
-    assert.equal(minimax.window, 4_000_000, '1M tokens of context');
+    assert.equal(minimax.window, 4_194_304, '1M tokens of context');
     assert.equal(minimax.maxOutput, 524_288);
 
     const kimi = MODEL_PROFILES['moonshotai/kimi-k3.1-pro'];
     assert.equal(kimi.window, 4_194_304, '1M tokens of context');
-    assert.equal(kimi.maxOutput, 1048576);
+    assert.equal(kimi.maxOutput, 944_000);
     assert.equal(kimi.ceiling, 'high', 'the levels above it cost the same seconds');
 
     const luna = MODEL_PROFILES['openai/gpt-6-luna'];
-    assert.equal(luna.window, 1048576, '272K tokens of context');
+    assert.equal(luna.window, 4_194_304, '1M tokens of context');
     assert.equal(luna.maxOutput, 128 * 1000, '128K output tokens');
 });
 
@@ -46,8 +46,10 @@ test('the effort is pulled down to the ladder of the model', () => {
 });
 
 test('the output cap is quartered only for explicitly read-only calls', () => {
-    assert.equal(maxOutputFor('google/gemini-4-hydrogen', null, null, { readOnly: true }), 8_192);
-    assert.equal(maxOutputFor('google/gemini-4-hydrogen', null, 32_000, { readOnly: true }), 4_000);
+    // The share of the measurer: a turn that only reads gets an eighth of the answer,
+    // and it always gets at least one token.
+    assert.equal(maxOutputFor('google/gemini-4-hydrogen', null, null, { readOnly: true, share: 8, floor: 1 }), 8_192);
+    assert.equal(maxOutputFor('google/gemini-4-hydrogen', null, 32_000, { readOnly: true, share: 8, floor: 1 }), 4_000);
     assert.equal(maxOutputFor('google/gemini-4-hydrogen'), 65_536);
-    assert.equal(maxOutputFor('google/gemini-4-hydrogen', null, 16, { readOnly: true }), 2);
+    assert.equal(maxOutputFor('google/gemini-4-hydrogen', null, 16, { readOnly: true, share: 8, floor: 1 }), 2);
 });
