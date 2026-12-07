@@ -23,7 +23,7 @@
  * @ai.hint legacy-0.2
  */
 
-import { mergeToolSpecs } from '../shared/tools.js';
+import { mergeToolSpecs } from '@u2ai/shared/tools';
 
 const str = (description) => ({ type: 'string', description });
 const int = (description) => ({ type: 'integer', description });

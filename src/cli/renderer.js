@@ -8,7 +8,7 @@
  */
 
 import { COLORS, paint } from './colors.js';
-import { formatBridgeLine } from '../shared/child-log.js';
+import { formatBridgeLine } from '@u2ai/shared/child-log';
 
 /**
  * Detect the output mode of the terminal.

@@ -13,7 +13,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 
 import { createToolset, runExternalCli } from '../src/agent/tools.js';
 import { createPlainRenderer, createRenderer } from '../src/cli/renderer.js';
-import { createLineReader, formatBridgeLine, splitLines } from '../src/shared/child-log.js';
+import { createLineReader, formatBridgeLine, splitLines } from '@u2ai/shared/child-log';
 
 /**
  * A child that says it is alive and waits for the gate.

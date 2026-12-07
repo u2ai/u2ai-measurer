@@ -32,7 +32,7 @@ import { cp, mkdir, stat } from 'node:fs/promises';
 import { MEASUREMENT_SCHEMA } from '../agent/schemas.js';
 import { cropSlug, deliveryRel, readStageFile } from './artifacts.js';
 import { toPosix } from '../agent/paths.js';
-import { writeFileAtomic } from '../shared/house.js';
+import { writeFileAtomic } from '@u2ai/shared/house';
 
 /** The names of the artifacts, inside the output directory. */
 export const MEASUREMENTS_FILE = 'measurements.json';

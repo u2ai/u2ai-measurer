@@ -33,7 +33,7 @@ import {
     workRel,
     writeFileAtomic,
     writeManifest,
-} from '../src/shared/house.js';
+} from '@u2ai/shared/house';
 import { cropRelPath, deliveryRel } from '../src/stages/artifacts.js';
 import { publishDelivery } from '../src/stages/publish.js';
 import { contextDirectory, contextRel } from '../src/agent/context.js';

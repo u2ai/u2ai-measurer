@@ -56,7 +56,8 @@
     "pngjs": "^7.0.0",
     "sharp": "^0.35.6",
     "terminal-kit": "^3.1.4",
-    "yaml": "^2.9.1"
+    "yaml": "^2.9.1",
+    "@u2ai/shared": "file:../u2ai-shared"
   },
   "allowScripts": {
     "canvas@3.2.3": true,

@@ -11,12 +11,12 @@
  *   The calls of the tools travel back to the parent: the sandbox never runs a tool
  *   itself, and it never touches a file by itself.
  *
- * @depends shared/code-mode
+ * @depends @u2ai/shared/code-mode
  * @usedBy shared/code-mode, package bin
  * @ai.tags house, code-mode, sandbox, worker
  * @ai.hint io
  */
 import { parentPort } from 'node:worker_threads';
-import { codeModeMain } from '../src/shared/code-mode.js';
+import { codeModeMain } from '@u2ai/shared/code-mode';
 
 await codeModeMain({ port: parentPort });

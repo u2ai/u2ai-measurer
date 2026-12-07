@@ -29,7 +29,7 @@ import {
     REPORT_FILE,
     TOKENS_FILE,
 } from './resolve.js';
-import { HOUSE_SYSTEMS, publish } from '../shared/house.js';
+import { HOUSE_SYSTEMS, publish } from '@u2ai/shared/house';
 
 /** The directory of the assets of the design inside the delivery. */
 export const DESIGN_ASSETS_DIR = 'design-assets';

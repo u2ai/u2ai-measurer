@@ -29,7 +29,7 @@ import { mkdir, readFile, stat } from 'node:fs/promises';
 import { DESIGN_SCHEMA } from '../agent/schemas.js';
 import { attachReference, attachmentBlock } from './references.js';
 import { deliveryRel } from './artifacts.js';
-import { runStateDir, workRel, writeFileAtomic } from '../shared/house.js';
+import { runStateDir, workRel, writeFileAtomic } from '@u2ai/shared/house';
 
 /** How much of the `DESIGN.md` is put into the prompt. */
 export const DESIGN_MD_MAX_BYTES = 16 * 1024;

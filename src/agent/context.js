@@ -29,7 +29,7 @@
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { appendFile, mkdir, readFile } from 'node:fs/promises';
-import { runStateDir, workRel, writeFileAtomic } from '../shared/house.js';
+import { runStateDir, workRel, writeFileAtomic } from '@u2ai/shared/house';
 
 /** The name of the directory of the context inside the directory of the run. */
 export const CONTEXT_DIR = 'context';

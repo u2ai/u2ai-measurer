@@ -28,11 +28,11 @@ import { toolSpecs as buildSpecs } from './tool-specs.js';
 import { readSkill } from './skills.js';
 import { isInside, resolveInside, toPosix } from './paths.js';
 import { mapFiles } from './run-map.js';
-import { writeFileAtomic } from '../shared/house.js';
-import { createLineReader } from '../shared/child-log.js';
+import { writeFileAtomic } from '@u2ai/shared/house';
+import { createLineReader } from '@u2ai/shared/child-log';
 import { createCodeModeRunner } from './code-mode.js';
 import { repairProgram } from './code-repair.js';
-import { accessFacilities, accessFacilityDescriptions } from '../access/facility.js';
+import { accessFacilities, accessFacilityDescriptions } from '@u2ai/shared/facility';
 import { createAccess } from '../access/index.js';
 
 export { toolSpecs, enabledToolNames } from './tool-specs.js';

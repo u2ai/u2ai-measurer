@@ -12,8 +12,8 @@ import os from 'node:os';
 import { mkdtemp, rm, writeFile, readFile } from 'node:fs/promises';
 
 import { createCodeModeRunner, codeModeBudgetFor, codeModeInstruction } from '../src/agent/code-mode.js';
-import { runCodeModeWorker } from '../src/shared/code-mode.js';
-import { libraryCatalog } from '../src/shared/code-libraries.js';
+import { runCodeModeWorker } from '@u2ai/shared/code-mode';
+import { libraryCatalog } from '@u2ai/shared/code-libraries';
 import { TOOL_SPECS, toolSpecs, configKeyFor } from '../src/agent/tool-specs.js';
 import { defaults } from '../src/config/defaults.js';
 import { createToolset } from '../src/agent/tools.js';

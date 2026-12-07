@@ -29,7 +29,7 @@
 
 import path from 'node:path';
 import { mkdir, readFile, readdir, stat } from 'node:fs/promises';
-import { runStateDir, workRel, writeFileAtomic } from '../shared/house.js';
+import { runStateDir, workRel, writeFileAtomic } from '@u2ai/shared/house';
 
 /** The name of the map inside the directory of the run. */
 export const RUN_MAP_FILE = 'map.json';

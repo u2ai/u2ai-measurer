@@ -26,7 +26,7 @@
 
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
-import { writeFileAtomic } from '../shared/house.js';
+import { writeFileAtomic } from '@u2ai/shared/house';
 
 /** The directory of the stage files, relative to the output directory. */
 export const STAGES_DIR = 'stages';

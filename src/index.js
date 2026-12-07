@@ -39,15 +39,15 @@ export * from './stages/measure.js';
 export * from './stages/design.js';
 export * from './stages/resolve.js';
 export * from './stages/publish.js';
-export * from './shared/house.js';
-export * from './shared/child-log.js';
+export * from '@u2ai/shared/house';
+export * from '@u2ai/shared/child-log';
 
 // --- the shared memory, the protocol, the worker and the ramdisk of the house -------------
-export * from './shared/shared.js';
-export * from './shared/protocol.js';
-export * from './shared/worker.js';
-export * from './shared/tools.js';
-export * from './access/ramdisk.js';
-export * from './shared/code-mode.js';
-export * from './shared/code-libraries.js';
+export * from '@u2ai/shared/shared';
+export * from '@u2ai/shared/protocol';
+export * from '@u2ai/shared/worker';
+export * from '@u2ai/shared/tools';
+export * from '@u2ai/shared/ramdisk';
+export * from '@u2ai/shared/code-mode';
+export * from '@u2ai/shared/code-libraries';
 export * from './agent/code-mode.js';
