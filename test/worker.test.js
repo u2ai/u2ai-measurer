@@ -8,25 +8,25 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createFrame, FRAME, isFrame, PROTOCOL_VERSION } from '@u2ai/shared/cli-protocol';
+import { createWorkerFrame, WORKER_FRAME, isWorkerFrame, WORKER_PROTOCOL_VERSION } from '@u2ai/shared/cli-protocol';
 import { createWorkerInput } from '../src/cli/worker.js';
 import { createWorkerClient } from '../src/tui/worker-client.js';
 
 test('a protocol frame carries its version and only a known kind', () => {
-    const frame = createFrame(FRAME.ready, { pid: 42 });
-    assert.equal(frame.v, PROTOCOL_VERSION);
+    const frame = createWorkerFrame(WORKER_FRAME.ready, { pid: 42 });
+    assert.equal(frame.v, WORKER_PROTOCOL_VERSION);
     assert.equal(frame.type, 'ready');
     assert.equal(frame.pid, 42);
-    assert.equal(isFrame(frame), true);
-    assert.equal(isFrame({ v: 99, type: 'ready' }), false);
-    assert.throws(() => createFrame('unknown'), /Unknown protocol frame/);
+    assert.equal(isWorkerFrame(frame), true);
+    assert.equal(isWorkerFrame({ v: 99, type: 'ready' }), false);
+    assert.throws(() => createWorkerFrame('unknown'), /Unknown protocol frame/);
 });
 
 test('the worker operator channel keeps steering, questions, skips and quit apart', async () => {
     const frames = [];
     const input = createWorkerInput({ send: (frame) => frames.push(frame) });
 
-    input.receive(createFrame(FRAME.input, { text: 'measure the header' }));
+    input.receive(createWorkerFrame(WORKER_FRAME.input, { text: 'measure the header' }));
     assert.deepEqual(input.takeSteering(), ['measure the header']);
 
     input.setLocation({ stage: 'measure', role: 'measurer', model: 'test/model', effort: 'high' });
@@ -38,13 +38,13 @@ test('the worker operator channel keeps steering, questions, skips and quit apar
     const question = frames.at(-1);
     assert.equal(question.type, 'question');
     assert.equal(question.kind, 'ask_user');
-    assert.equal(input.receive(createFrame(FRAME.answer, { id: question.id, text: 'screen.png' })), true);
+    assert.equal(input.receive(createWorkerFrame(WORKER_FRAME.answer, { id: question.id, text: 'screen.png' })), true);
     assert.equal(await answer, 'screen.png');
 
-    input.receive(createFrame(FRAME.command, { name: 'skip', target: 'measure' }));
+    input.receive(createWorkerFrame(WORKER_FRAME.command, { name: 'skip', target: 'measure' }));
     assert.equal(input.takePendingSkips({ namedOnly: true })[0].target, 'measure');
 
-    input.receive(createFrame(FRAME.command, { name: 'quit' }));
+    input.receive(createWorkerFrame(WORKER_FRAME.command, { name: 'quit' }));
     assert.equal(input.shouldQuit(), true);
     input.close();
 });

@@ -17,7 +17,7 @@
 
 import { main } from '../cli.js';
 import { createInputState } from '@u2ai/shared/cli-input-state';
-import { createFrame, FRAME, isFrame, questionId } from '@u2ai/shared/cli-protocol';
+import { createWorkerFrame, WORKER_FRAME, isWorkerFrame, questionId } from '@u2ai/shared/cli-protocol';
 import { createPlainRenderer, createRenderer, detectMode } from './renderer.js';
 import { sanitizeText } from '@u2ai/shared/cli-stdio';
 
@@ -49,7 +49,7 @@ export function createWorkerInput({ send = () => {}, stderr = process.stderr, on
         if (closed) return '';
         const id = questionId();
         const text = String(question ?? 'Input');
-        send(createFrame(FRAME.question, { id, kind, question: text }));
+        send(createWorkerFrame(WORKER_FRAME.question, { id, kind, question: text }));
         return await new Promise((resolve) => {
             questions.set(id, resolve);
         });
@@ -89,11 +89,11 @@ export function createWorkerInput({ send = () => {}, stderr = process.stderr, on
             }
             state.setLocation(location);
             const current = state.location();
-            if (current) send(createFrame(FRAME.status, { location: current, status: '' }));
+            if (current) send(createWorkerFrame(WORKER_FRAME.status, { location: current, status: '' }));
         },
 
         setStatus(text) {
-            send(createFrame(FRAME.status, { location: state.location(), status: String(text ?? '') }));
+            send(createWorkerFrame(WORKER_FRAME.status, { location: state.location(), status: String(text ?? '') }));
         },
 
         log(text) {
@@ -155,19 +155,19 @@ export function createWorkerInput({ send = () => {}, stderr = process.stderr, on
          * @returns {boolean} whether the frame was accepted
          */
         receive(frame) {
-            if (!isFrame(frame)) return false;
-            if (frame.type === FRAME.input) {
+            if (!isWorkerFrame(frame)) return false;
+            if (frame.type === WORKER_FRAME.input) {
                 state.addSteering(frame.text ?? '');
                 return true;
             }
-            if (frame.type === FRAME.answer) {
+            if (frame.type === WORKER_FRAME.answer) {
                 const resolve = questions.get(String(frame.id ?? ''));
                 if (!resolve) return false;
                 questions.delete(String(frame.id ?? ''));
                 resolve(String(frame.text ?? ''));
                 return true;
             }
-            if (frame.type === FRAME.command) {
+            if (frame.type === WORKER_FRAME.command) {
                 const name = String(frame.name ?? '').trim().toLowerCase();
                 if (name === 'skip') {
                     const target = frame.target ? String(frame.target).trim().toLowerCase() : null;
@@ -220,7 +220,7 @@ export function createWorkerRenderer(renderer, send) {
         get(target, property) {
             if (property === 'event') {
                 return (event) => {
-                    send(createFrame(FRAME.event, { event }));
+                    send(createWorkerFrame(WORKER_FRAME.event, { event }));
                     target.event(event);
                 };
             }
@@ -266,15 +266,15 @@ export async function mainWorker(argv = []) {
     const onMessage = (message) => input?.receive(message);
     if (connected) process.on('message', onMessage);
 
-    send(createFrame(FRAME.ready, { pid: process.pid }));
+    send(createWorkerFrame(WORKER_FRAME.ready, { pid: process.pid }));
     let code = 1;
     try {
         code = await main(argv, { renderer, input });
     } catch (error) {
-        send(createFrame(FRAME.error, { message: error?.message ?? String(error) }));
+        send(createWorkerFrame(WORKER_FRAME.error, { message: error?.message ?? String(error) }));
         code = 1;
     }
-    await send(createFrame(FRAME.result, { code }));
+    await send(createWorkerFrame(WORKER_FRAME.result, { code }));
     input?.close();
     if (connected) process.off('message', onMessage);
     try {
