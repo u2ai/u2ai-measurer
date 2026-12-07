@@ -11,8 +11,8 @@
 
 import { ENUMS, HEADER_NAME, SUPPORT_ALIASES } from './constants.js';
 import { defaults, ROLE_FIELDS } from './defaults.js';
-import { isRecord } from './merge.js';
-import { familyName, groupName } from '../model/refs.js';
+import { isRecord } from '@u2ai/shared/config-merge';
+import { familyName, groupName } from '@u2ai/shared/model-refs';
 
 /**
  * Check that a reference to a family or a group names one that exists.

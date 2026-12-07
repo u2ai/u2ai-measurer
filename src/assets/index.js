@@ -17,8 +17,8 @@ export {
     assetsBlobsDir,
     assetsDbFile,
     ensureAssetsHome,
-} from './paths.js';
-export { ASSETS_SCHEMA_VERSION, openAssetsDb, ftsQuery, tagsToText } from './db.js';
+} from '@u2ai/shared/assets-paths';
+export { ASSETS_SCHEMA_VERSION, openAssetsDb, ftsQuery, tagsToText } from '@u2ai/shared/assets-db';
 export {
     blobPath,
     blobExists,
@@ -27,25 +27,25 @@ export {
     readBlob,
     blobSize,
     removeBlob,
-} from './blobs.js';
+} from '@u2ai/shared/assets-blobs';
 export {
     openAssetsStore,
     assetKindOf,
     assetNameOf,
     assetTagList,
-} from './store.js';
+} from '@u2ai/shared/assets-store';
 export {
     normalizeTag,
     normalizeTags,
     mergeTags,
     tagsText,
     tagListText,
-} from './tags.js';
+} from '@u2ai/shared/assets-tags';
 export {
     TAGGER_INSTRUCTIONS,
     ASSET_TAGS_SCHEMA,
     tagAsset,
     autoTagsFor,
     mimeOf,
-} from './autotags.js';
-export { ASSET_USE_MODES, assetTools, assetUsePayload } from './tools.js';
+} from '@u2ai/shared/assets-autotags';
+export { ASSET_USE_MODES, assetTools, assetUsePayload } from '@u2ai/shared/assets-tools';

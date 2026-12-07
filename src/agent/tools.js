@@ -26,14 +26,14 @@ import { describeColor as describeCssColor } from '../image/color-space.js';
 import { clampRect } from '../image/crop.js';
 import { toolSpecs as buildSpecs } from './tool-specs.js';
 import { readSkill } from './skills.js';
-import { isInside, resolveInside, toPosix } from './paths.js';
+import { isInside, resolveInside, toPosix } from '@u2ai/shared/agent-paths-words';
 import { mapFiles } from './run-map.js';
 import { writeFileAtomic } from '@u2ai/shared/house';
 import { createLineReader } from '@u2ai/shared/child-log';
-import { createCodeModeRunner } from './code-mode.js';
-import { repairProgram } from './code-repair.js';
+import { createCodeModeRunner } from '@u2ai/shared/agent-code-mode';
+import { repairProgram } from '@u2ai/shared/code-repair';
 import { accessFacilities, accessFacilityDescriptions } from '@u2ai/shared/facility';
-import { createAccess } from '../access/index.js';
+import { createAccess } from '@u2ai/shared/access';
 
 export { toolSpecs, enabledToolNames } from './tool-specs.js';
 

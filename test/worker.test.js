@@ -8,7 +8,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createFrame, FRAME, isFrame, PROTOCOL_VERSION } from '../src/cli/protocol.js';
+import { createFrame, FRAME, isFrame, PROTOCOL_VERSION } from '@u2ai/shared/cli-protocol';
 import { createWorkerInput } from '../src/cli/worker.js';
 import { createWorkerClient } from '../src/tui/worker-client.js';
 

@@ -28,7 +28,7 @@ import { openRunMap } from '../agent/run-map.js';
 import { STAGE_DEFS, STAGE_DIRS, STAGE_ROLES, shouldRunDesign } from '../stages/index.js';
 import { MEASUREMENTS_FILE } from '../stages/resolve.js';
 import { publishDelivery } from '../stages/publish.js';
-import { isInside, toPosix } from '../agent/paths.js';
+import { isInside, toPosix } from '@u2ai/shared/agent-paths-words';
 import { runStateDir, workRel } from '@u2ai/shared/house';
 
 /**

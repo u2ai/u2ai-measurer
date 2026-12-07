@@ -18,7 +18,7 @@ import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { HELP, COMMAND_NAMES } from '../help.js';
 import { parseArgv } from '../cli.js';
-import { createTuiApp } from './app.js';
+import { createTuiApp } from '@u2ai/shared/tui-app';
 import { WORKER_PATH } from './worker-client.js';
 
 const require = createRequire(import.meta.url);

@@ -9,7 +9,7 @@
  * @ai.hint legacy-0.2
  */
 
-import { familyLadder, groupLadder } from '../model/refs.js';
+import { familyLadder, groupLadder } from '@u2ai/shared/model-refs';
 
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const textOf = (value) => (typeof value === 'string' ? value : '');

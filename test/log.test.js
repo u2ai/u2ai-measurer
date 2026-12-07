@@ -9,7 +9,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 
-import { createApiLogger, redactBody } from '../src/openai/log.js';
+import { createApiLogger, redactBody } from '@u2ai/shared/openai-log';
 
 test('the log is off without a directory', () => {
     assert.equal(createApiLogger({ dir: null }), null);

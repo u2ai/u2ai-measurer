@@ -31,14 +31,14 @@ import { instructions as samplerInstructions } from './sampler.js';
 import { instructions as resolverInstructions } from './resolver.js';
 import { instructions as designerInstructions } from './designer.js';
 import { parseResponse, textPart, imagePart } from '../openai/responses.js';
-import { codeModeInstruction } from '../agent/code-mode.js';
+import { codeModeInstruction } from '@u2ai/shared/agent-code-mode';
 import { withModelFallback } from '../openai/fallback.js';
 import { getModelProfile, maxOutputFor, snapEffort, capEffort } from '@u2ai/shared/model';
-import { rankPath, resolveModelRef } from '../model/refs.js';
+import { rankPath, resolveModelRef } from '@u2ai/shared/model-refs';
 import { houseModel, safeEffort, safeModel, isTrusted } from '../model/trust.js';
 import { documentationFor } from '../agent/documentation.js';
 import { schemaProblems } from '../agent/schemas.js';
-import { resolveInside } from '../agent/paths.js';
+import { resolveInside } from '@u2ai/shared/agent-paths-words';
 import { readFile } from 'node:fs/promises';
 
 /**

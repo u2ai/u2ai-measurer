@@ -14,15 +14,15 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { ApiError } from './errors.js';
-import { createHttp, readBody } from './http.js';
-import { parseSSE } from './sse.js';
+import { createHttp, readBody } from '@u2ai/shared/openai-http';
+import { parseSSE } from '@u2ai/shared/openai-sse';
 import { createStreamReducer } from './stream.js';
 import {
     CHAT_PATH, chatGaps, createChatStreamReducer, normalizeChatResult,
     responsesRouteUnsupported, stripRejectedFields, toChatBody,
-} from './chat.js';
+} from '@u2ai/shared/openai-chat';
 import { buildResponsesBody } from './responses.js';
-import { createApiLogger, redactBody } from './log.js';
+import { createApiLogger, redactBody } from '@u2ai/shared/openai-log';
 
 /** Statuses worth another try on the same backend. */
 const RETRYABLE_STATUS = new Set([408, 409, 425, 429, 500, 502, 503, 504]);

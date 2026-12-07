@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 
 import {
     familyLadder, familyModels, familyName, groupLadder, groupMembers, groupName, resolveModelRef,
-} from '../src/model/refs.js';
+} from '@u2ai/shared/model-refs';
 import { fallbackChain } from '../src/openai/fallback.js';
 import { resolveRole } from '../src/roles/index.js';
 import { defaults } from '../src/config/defaults.js';

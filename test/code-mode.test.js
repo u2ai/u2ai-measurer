@@ -11,7 +11,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { mkdtemp, rm, writeFile, readFile } from 'node:fs/promises';
 
-import { createCodeModeRunner, codeModeBudgetFor, codeModeInstruction } from '../src/agent/code-mode.js';
+import { createCodeModeRunner, codeModeBudgetFor, codeModeInstruction } from '@u2ai/shared/agent-code-mode';
 import { runCodeModeWorker } from '@u2ai/shared/code-mode';
 import { libraryCatalog } from '@u2ai/shared/code-libraries';
 import { TOOL_SPECS, toolSpecs, configKeyFor } from '../src/agent/tool-specs.js';
@@ -43,10 +43,14 @@ test('the note of Code Mode tells the model what is inside the program', () => {
 });
 
 test('the budget of a turn with a program is bigger than the budget of a read', () => {
-    assert.equal(codeModeBudgetFor(1000, false), 125);
+    // **The share of the read is the share of the measurer.** The measurer reads many
+    // small things, and a turn of inspection gets an eighth of the cap.
+    assert.equal(codeModeBudgetFor(1000, false, { readShare: 8 }), 125);
     assert.equal(codeModeBudgetFor(1000, true, { factor: 2, ceiling: 65_536 }), 6400);
     assert.equal(codeModeBudgetFor(1000, true, { factor: 8, ceiling: 1500 }), 1500);
     assert.equal(codeModeBudgetFor(null, true), null);
+    // The share of the house is a sixth of the cap.
+    assert.equal(codeModeBudgetFor(1000, false), 156);
 });
 
 test('a program of the measurer calls the tools of the measurer', async () => {

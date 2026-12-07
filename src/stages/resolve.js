@@ -31,7 +31,7 @@ import path from 'node:path';
 import { cp, mkdir, stat } from 'node:fs/promises';
 import { MEASUREMENT_SCHEMA } from '../agent/schemas.js';
 import { cropSlug, deliveryRel, readStageFile } from './artifacts.js';
-import { toPosix } from '../agent/paths.js';
+import { toPosix } from '@u2ai/shared/agent-paths-words';
 import { writeFileAtomic } from '@u2ai/shared/house';
 
 /** The names of the artifacts, inside the output directory. */

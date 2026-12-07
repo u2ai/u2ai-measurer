@@ -21,19 +21,19 @@ export {
     pictureSize,
     pictureSizes,
     formatSize,
-} from './image-size.js';
-export { mediaTools, mediaSize, mediaRel } from './tools.js';
+} from '@u2ai/shared/media-image-size';
+export { mediaTools, mediaSize, mediaRel } from '@u2ai/shared/media-tools';
 export {
     MEDIA_NAMES,
     MEDIA_FUNCTIONS,
     mediaDecode,
     mediaInfo,
     mediaFrames,
-} from './code-media.js';
+} from '@u2ai/shared/media-code';
 export {
     ANIMATION_FORMATS,
     animationFrames,
     animationInfo,
     writeAnimation,
-} from './animation.js';
-export { APNG_AVAILABLE, readApng, writeApng } from './apng.js';
+} from '@u2ai/shared/media-animation';
+export { APNG_AVAILABLE, readApng, writeApng } from '@u2ai/shared/media-apng';

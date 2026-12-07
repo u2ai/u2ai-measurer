@@ -17,7 +17,7 @@
 import { fork } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FRAME, createFrame, isFrame } from '../cli/protocol.js';
+import { FRAME, createFrame, isFrame } from '@u2ai/shared/cli-protocol';
 import { createLineReader } from '@u2ai/shared/child-log';
 
 /** The entry of the internal worker. */

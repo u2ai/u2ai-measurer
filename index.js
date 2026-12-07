@@ -14,7 +14,7 @@ export * from './src/image/crop.js';
 export * from './src/image/sharp.js';
 export * from './src/openai/responses.js';
 export * from '@u2ai/shared/model';
-export * from './src/model/refs.js';
+export * from '@u2ai/shared/model-refs';
 export * from './src/model/trust.js';
 export * from './src/roles/index.js';
 export * from './src/agent/tool-specs.js';

@@ -14,7 +14,7 @@
  * @ai.tags tui, terminal, layout
  */
 
-import { sanitizeText } from '../cli/stdio.js';
+import { sanitizeText } from '@u2ai/shared/cli-stdio';
 
 /**
  * Cut a text to the width of a terminal cell.

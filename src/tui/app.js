@@ -15,8 +15,8 @@
  * @ai.hint io
  */
 
-import { createTuiState, reduceTuiState } from './state.js';
-import { renderTui } from './render.js';
+import { createTuiState, reduceTuiState } from '@u2ai/shared/tui-state';
+import { renderTui } from '@u2ai/shared/tui-render';
 import { createWorkerClient } from './worker-client.js';
 
 /**

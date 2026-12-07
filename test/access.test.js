@@ -11,10 +11,10 @@ import { mkdtemp, mkdir, writeFile, symlink, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { resolveInside, isInside, isProtectedFileName, isForbiddenDirName, toPosix } from '../src/access/paths.js';
-import { createAccess } from '../src/access/index.js';
-import { createMemoryBackend } from '../src/access/memory.js';
-import { createNativeBackend } from '../src/access/native.js';
+import { resolveInside, isInside, isProtectedFileName, isForbiddenDirName, toPosix } from '@u2ai/shared/access-paths';
+import { createAccess } from '@u2ai/shared/access';
+import { createMemoryBackend } from '@u2ai/shared/access-memory';
+import { createNativeBackend } from '@u2ai/shared/access-native';
 
 /**
  * A fresh directory for one test.

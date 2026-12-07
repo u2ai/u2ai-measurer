@@ -10,7 +10,7 @@
 import path from 'node:path';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { defaults } from './defaults.js';
-import { isRecord, deepMerge } from './merge.js';
+import { isRecord, deepMerge } from '@u2ai/shared/config-merge';
 import { KiB } from './constants.js';
 
 const MAX_PLACEHOLDER_DEPTH = 8;

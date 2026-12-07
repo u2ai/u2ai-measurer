@@ -10,13 +10,13 @@
  */
 
 import { fromEnv, envConfigPath } from './env.js';
-import { isRecord, deepMerge } from './merge.js';
+import { isRecord, deepMerge } from '@u2ai/shared/config-merge';
 import { ENUMS, KiB } from './constants.js';
 import { defaults, cloneDefaults, defaultConfigText } from './defaults.js';
 import { readConfigFile, writeConfigFile, expandPlaceholders, mergeSources } from './parser.js';
 import { defaultHome, homeConfigFile, homeSkillsDir, resolveConfigPath, ensureHomeDir } from './paths.js';
 import { validateConfig } from './validate.js';
-import { resolveModelRef } from '../model/refs.js';
+import { resolveModelRef } from '@u2ai/shared/model-refs';
 
 export { ENUMS, defaults, cloneDefaults, defaultConfigText, validateConfig, defaultHome, homeConfigFile, homeSkillsDir, resolveConfigPath, ensureHomeDir };
 
