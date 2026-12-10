@@ -4,6 +4,9 @@
 #
 # The flag is unknown to the Node.js older than 26.4, and there it is a fatal error. So
 # the version is asked first, and the flag is put only where it is known.
+# The temp of the house: the RAM disk, when the machine has one. The disk of the
+# system is not touched, so a run does not spoil the SSD.
+if (Test-Path 'R:\Temp') { $env:TEMP = 'R:\Temp'; $env:TMP = 'R:\Temp' }
 $ai = Join-Path $PSScriptRoot 'ai-measure.js'
 $version = $null
 try {

@@ -20,9 +20,9 @@
     "access": "public"
   },
   "scripts": {
-    "start": "node bin/ai-measure.js",
-    "test": "node --test --test-timeout=60000 --import ./test/offline-guard.js \"test/*.test.js\"",
-    "check": "node scripts/check-syntax.mjs"
+    "start": "cross-env TEMP=R:\\Temp TMP=R:\\Temp node bin/ai-measure.js",
+    "test": "cross-env TEMP=R:\\Temp TMP=R:\\Temp node --test --test-timeout=60000 --import ./test/offline-guard.js \"test/*.test.js\"",
+    "check": "cross-env TEMP=R:\\Temp TMP=R:\\Temp node scripts/check-syntax.mjs"
   },
   "files": [
     "bin",
@@ -45,6 +45,7 @@
     "@modelcontextprotocol/node": "^2.1.1",
     "@resvg/resvg-js": "^2.6.2",
     "@toon-format/toon": "^4.4.0",
+    "@u2ai/shared": "file:../u2ai-shared",
     "canvas": "^4.0.0-rc3",
     "culori": "^4.0.2",
     "gl-matrix": "^3.4.4",
@@ -56,8 +57,7 @@
     "pngjs": "^7.0.0",
     "sharp": "^0.35.6",
     "terminal-kit": "^3.1.4",
-    "yaml": "^2.9.1",
-    "@u2ai/shared": "file:../u2ai-shared"
+    "yaml": "^2.9.1"
   },
   "allowScripts": {
     "canvas@3.2.3": true,
@@ -79,5 +79,8 @@
     "./code-mode": "./src/shared/code-mode.js",
     "./code-libraries": "./src/shared/code-libraries.js",
     "./ramdisk": "./src/access/ramdisk.js"
+  },
+  "devDependencies": {
+    "cross-env": "^10.1.0"
   }
 }
