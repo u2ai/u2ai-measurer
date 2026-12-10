@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildResponsesBody, extractToolCalls, parseResponse, textPart } from '../src/openai/responses.js';
+import { buildResponsesBody, extractToolCalls, parseResponse, textPart } from '@u2ai/shared/openai-responses';
 
 const SCHEMA = {
     type: 'object',
@@ -109,7 +109,10 @@ test('the tool calls keep their arguments', () => {
     const calls = extractToolCalls(raw);
     assert.equal(calls.length, 1);
     assert.equal(calls[0].name, 'view_image');
-    assert.equal(calls[0].callId, 'call_1');
+    // The id of the вызова в словах API — его и надо вернуть в `function_call_output`.
+    assert.equal(calls[0].apiCallId, 'call_1');
+    // The id дома — стабильный: он связывает начало вызова с его концом.
+    assert.equal(calls[0].callId, 'fc_1');
     assert.deepEqual(calls[0].arguments, { path: 'a.png' });
     assert.equal(calls[0].raw, '{"path":"a.png"}');
 });

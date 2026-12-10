@@ -18,7 +18,7 @@ import { mkdtemp, mkdir, readdir, rm, readFile, writeFile, stat } from 'node:fs/
 import sharp from 'sharp';
 
 import { runPipeline, stageReferences } from '../src/shared/pipeline.js';
-import { createClient } from '../src/openai/client.js';
+import { createClient } from '@u2ai/shared/openai-client';
 import { cloneDefaults } from '../src/config/defaults.js';
 import { runMeasureStage } from '../src/stages/measure.js';
 import { runSegmentStage } from '../src/stages/segmentate.js';

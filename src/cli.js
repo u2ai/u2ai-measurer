@@ -16,7 +16,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { loadConfig, redactConfig, ENUMS } from './config.js';
-import { createClient, resolveBackends } from './openai/client.js';
+import { createClient, resolveBackends } from '@u2ai/shared/openai-client';
 import { createRenderer, createPlainRenderer, detectMode } from './cli/renderer.js';
 import { checkNodeVersion } from './cli/compatibility.js';
 import { HELP, COMMAND_NAMES } from './help.js';

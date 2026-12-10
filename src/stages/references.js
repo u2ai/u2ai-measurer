@@ -17,7 +17,7 @@
 
 import path from 'node:path';
 import { modelBytes, rasterInfo } from '../image/sharp.js';
-import { imagePart, textPart } from '../openai/responses.js';
+import { imagePart, textPart } from '@u2ai/shared/openai-responses';
 
 /**
  * Read a picture and turn it into an input part the model can see.

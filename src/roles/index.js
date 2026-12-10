@@ -30,9 +30,9 @@ import { instructions as recognizerInstructions } from './recognizer.js';
 import { instructions as samplerInstructions } from './sampler.js';
 import { instructions as resolverInstructions } from './resolver.js';
 import { instructions as designerInstructions } from './designer.js';
-import { parseResponse, textPart, imagePart } from '../openai/responses.js';
+import { parseResponse, textPart, imagePart } from '@u2ai/shared/openai-responses';
 import { codeModeInstruction } from '@u2ai/shared/agent-code-mode';
-import { withModelFallback } from '../openai/fallback.js';
+import { withModelFallback } from '@u2ai/shared/openai-fallback';
 import { getModelProfile, maxOutputFor, snapEffort, capEffort } from '@u2ai/shared/model';
 import { rankPath, resolveModelRef } from '@u2ai/shared/model-refs';
 import { houseModel, safeEffort, safeModel, isTrusted } from '../model/trust.js';
@@ -428,7 +428,9 @@ export function createRoleRunner({ client, config = {}, model = null, effort = n
                 // Run the calls and feed the results back to the model.
                 const readyAtTurnStart = writeReady;
                 for (const [index, call] of workCalls.entries()) {
-                    const callId = call.callId ?? call.id ?? `call_${turn}_${index}`;
+                    // The id of the call in the words of the API: it is the id that has to
+                    // be echoed in the `function_call_output` of the next request.
+                    const callId = call.apiCallId ?? call.callId ?? call.id ?? `call_${turn}_${index}`;
                     let output = '';
                     // The reader sees the calls: a model that measures for minutes is doing
                     // something, and the terminal must not look empty while it works.

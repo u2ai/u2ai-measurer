@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { fallbackChain, fallbackModels, fallbackWorthy, modelRefusal, withModelFallback } from '../src/openai/fallback.js';
+import { fallbackChain, fallbackModels, fallbackWorthy, modelRefusal, withModelFallback } from '@u2ai/shared/openai-fallback';
 import { defaults } from '../src/config/defaults.js';
 
 const config = (models) => ({ fallback: { enabled: true, models } });

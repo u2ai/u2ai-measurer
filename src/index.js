@@ -6,10 +6,10 @@
  * @ai.hint legacy-0.2
  */
 
-export * from './openai/client.js';
-export * from './openai/errors.js';
-export * from './openai/responses.js';
-export * from './openai/fallback.js';
+export * from '@u2ai/shared/openai-client';
+export * from '@u2ai/shared/openai-errors';
+export * from '@u2ai/shared/openai-responses';
+export * from '@u2ai/shared/openai-fallback';
 export * from '@u2ai/shared/openai-chat';
 export * from './config.js';
 export * from './image/sharp.js';
