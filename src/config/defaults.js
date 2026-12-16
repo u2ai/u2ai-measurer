@@ -13,7 +13,7 @@ import { ENUMS } from './constants.js';
 export const defaults = {
   // --- API -----------------------------------------------------------------
   /** Text model for the role agents. */
-  model: 'family:gpt',
+  model: 'deepseek/deepseek-v4.1-flash-1214',
   /** Endpoint of the text API; backends[] below can override it. */
   baseURL: 'https://routerai.ru/api/v1',
   apiKey: null,
@@ -45,7 +45,7 @@ export const defaults = {
    */
   house: {
     models: {},
-    safe: { model: 'moonshotai/kimi-k3.1-pro', effort: 'high' },
+    safe: { model: 'deepseek/deepseek-v4.1-flash-1214', effort: 'high' },
     untrusted: { 'google/gemini-4-hydrogen': ['segmentator', 'cropper', 'recognizer'] },
     /**
      * The path of the ranks of the models of the house in their families.
