@@ -40,6 +40,21 @@ export { toolSpecs, enabledToolNames } from './tool-specs.js';
 /** The tools whose answers are worth remembering: they read the same thing every time. */
 const CACHEABLE = new Set(['view_image', 'sample_colors', 'parse_color']);
 
+/**
+ * The tools a program of Code Mode may call while the write gate of the role is closed.
+ *
+ * They are the tools of `READ_ONLY_TOOLS` of `roles/index.js`: the two lists say one
+ * thing — what is an inspection — and they have to agree. The list is duplicated on
+ * purpose, so that the agent does not import the roles and the roles do not import the
+ * executor; a test holds the two lists together.
+ */
+export const READ_TOOLS_OF_GATE = new Set([
+    'view_image', 'sample_colors', 'parse_color', 'list_files', 'read_file', 'read_skill', 'search_files',
+]);
+
+/** What a write hears when the gate of the role is still closed. */
+const GATE_CLOSED_MESSAGE = 'The tool was not run: the write gate was still closed when this call was made — call write_ready first, and make the writing calls in the turn after it.';
+
 /** The root of this package: the sibling packages are looked up next to it. */
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -305,6 +320,36 @@ export function createToolset({ root, config, role = null, mcp = [], writeDirs =
      */
     const allowedNames = () => specs.map((spec) => String(spec?.name ?? '')).filter(Boolean);
 
+    // **Ворота записи и программа.** `code_mode` открыт с первого хода: программа — это
+    // способ вызывать инструменты, и программа, которая читает, есть чтение. Но пока
+    // ворота роли закрыты, программа получает каталог только из инструментов чтения —
+    // так же, как сама модель до `write_ready`. Инструментам, чьё имя не входит в
+    // `READ_TOOLS`, программа при закрытых воротах не звонит вовсе.
+    let writeGateOpen = true;
+
+    /**
+     * The names of the tools a program of Code Mode may call right now.
+     * @returns {string[]}
+     */
+    const programNames = () => {
+        if (writeGateOpen) return allowedNames();
+        return allowedNames().filter((name) => READ_TOOLS_OF_GATE.has(name));
+    };
+
+    /**
+     * Refuse a write that a program makes while the write gate of the role is closed.
+     *
+     * The message is the one the model gets from a direct call it made too early, so the
+     * two roads to a write — the call and the program — teach the model the same lesson.
+     * @returns {void}
+     * @throws {Error} when the gate is closed
+     */
+    const refuseClosedGate = () => {
+        if (!writeGateOpen) {
+            throw new Error(GATE_CLOSED_MESSAGE);
+        }
+    };
+
     /**
      * Resolve a path the model wants to read.
      * @param {string} value
@@ -564,11 +609,19 @@ export function createToolset({ root, config, role = null, mcp = [], writeDirs =
             case 'list_files': {
                 const located = await resolveInside(root, String(args.path ?? '.'), { allowRoot: true });
                 const depth = Math.max(1, Number(args.depth) || 1);
-                if (map?.enabled) {
-                    const relDir = toPosix(path.relative(root, located.abs)) || '.';
-                    const lines = mapFiles(map.data, { dir: relDir, depth }).slice(0, 500);
-                    return lines.length ? lines.join('\n') : '(no files)';
-                }
+                // **An empty map is not an empty folder.** The map is built at the start of
+                // the run, and the stages write their files after it (`measurements/stages/
+                // *.json`) without putting them into the map. The model reads such a file
+                // with `read_file` — it goes past the map — while `list_files` of the same
+                // folder answers "(no files)", and the model sees a contradiction. So an
+                // empty answer of the map is checked against the disk.
+                const listed = map?.enabled
+                    ? (() => {
+                        const relDir = toPosix(path.relative(root, located.abs)) || '.';
+                        return mapFiles(map.data, { dir: relDir, depth }).slice(0, 500);
+                    })()
+                    : [];
+                if (listed.length) return listed.join('\n');
                 const files = await walk(located.abs, depth, []);
                 const lines = files
                     .map((file) => toPosix(path.relative(root, file)))
@@ -692,6 +745,7 @@ export function createToolset({ root, config, role = null, mcp = [], writeDirs =
                     timeoutMs: 120_000,
                     access: accessOf(),
                     write: async (rel, content) => {
+                        refuseClosedGate();
                         const target = await writePath(rel);
                         await mkdir(path.dirname(target.abs), { recursive: true });
                         await writeFileAtomic(target.abs, content);
@@ -700,6 +754,7 @@ export function createToolset({ root, config, role = null, mcp = [], writeDirs =
                         return { path: target.rel, bytes: Buffer.byteLength(content, 'utf8') };
                     },
                     writeBytes: async (rel, bytes) => {
+                        refuseClosedGate();
                         const target = await writePath(rel);
                         await mkdir(path.dirname(target.abs), { recursive: true });
                         await writeFileAtomic(target.abs, Buffer.from(bytes));
@@ -710,7 +765,7 @@ export function createToolset({ root, config, role = null, mcp = [], writeDirs =
                 const runner = createCodeModeRunner({
                     execute: async (toolName, toolArgs) => await runTool(toolName, toolArgs),
                     specs,
-                    tools: allowedNames(),
+                    tools: programNames(),
                     notify,
                     facilities,
                     facilityDescriptions: accessFacilityDescriptions(),
@@ -764,6 +819,20 @@ export function createToolset({ root, config, role = null, mcp = [], writeDirs =
         /** The directories the model may write into right now. */
         writeDirs() {
             return [...openDirs()];
+        },
+        /**
+         * Open or close the write gate of the role for the programs of Code Mode.
+         *
+         * A closed gate cuts the catalogue of a program down to the inspection tools and
+         * refuses every write the program makes through the access of the run.
+         * @param {boolean} open
+         */
+        setWriteGate(open) {
+            writeGateOpen = open !== false;
+        },
+        /** Whether a program of Code Mode may write right now. */
+        writeGate() {
+            return writeGateOpen;
         },
     };
 }

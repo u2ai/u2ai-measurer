@@ -432,3 +432,105 @@ test('an unknown role is refused', async () => {
     assert.equal(answer.status, 'error');
     assert.match(answer.error, /Unknown role/);
 });
+
+// --- the write gate of the role ------------------------------------------------
+
+/**
+ * A model that answers with tool calls, one turn after another.
+ * @param {Array<Array<{ name: string, args?: object }>>} turns the calls of every turn
+ * @returns {{ client: object, requests: object[] }} the client and the requests it saw
+ */
+function gatedModel(turns) {
+    const requests = [];
+    const client = {
+        responses: {
+            async create(params) {
+                requests.push(params);
+                const calls = turns[requests.length - 1] ?? [];
+                if (!calls.length) return { output_text: 'done', output: [] };
+                return {
+                    output: calls.map((call, index) => ({
+                        type: 'function_call',
+                        id: `call-${requests.length}-${index}`,
+                        call_id: `call-${requests.length}-${index}`,
+                        name: call.name,
+                        arguments: JSON.stringify(call.args ?? {}),
+                    })),
+                    output_text: '',
+                };
+            },
+        },
+    };
+    return { client, requests };
+}
+
+/** A toolset with one inspection tool and one action tool, which records what ran. */
+function gatedToolset() {
+    const ran = [];
+    const gate = { closed: null };
+    return {
+        ran,
+        gate,
+        specsFor: () => [
+            { type: 'function', name: 'read_file', parameters: { type: 'object' } },
+            { type: 'function', name: 'crop_image', parameters: { type: 'object' } },
+        ],
+        async execute(name, args) {
+            ran.push(name);
+            return `${name} ran with ${JSON.stringify(args)}`;
+        },
+        setWriteGate(open) { gate.closed = !open; },
+    };
+}
+
+test('code_mode is offered before write_ready, and so are the inspection tools only', async () => {
+    const { client, requests } = gatedModel([[{ name: 'write_ready' }], []]);
+    const toolset = gatedToolset();
+    toolset.specsFor = () => [
+        { type: 'function', name: 'read_file', parameters: { type: 'object' } },
+        { type: 'function', name: 'crop_image', parameters: { type: 'object' } },
+        { type: 'function', name: 'code_mode', parameters: { type: 'object' } },
+    ];
+    const runner = createRoleRunner({ client, config: configFor(), toolset });
+    await runner.run('measurer', { text: 'measure', outputMode: 'read', maxTurns: 2 });
+    // Before the gate: the inspection tools, code_mode and write_ready — and no action tool.
+    assert.deepEqual(requests[0].tools.map((tool) => tool.name).sort(), ['code_mode', 'read_file', 'write_ready']);
+    // After the gate: every tool of the role, and write_ready is gone from the list.
+    assert.deepEqual(requests[1].tools.map((tool) => tool.name).sort(), ['code_mode', 'crop_image', 'read_file']);
+    assert.match(requests[0].instructions, /code_mode` is open from the first turn/);
+});
+
+test('write_ready opens the gate even when it travels together with reads', async () => {
+    // The model calls write_ready and a read in one turn, and crops in the next one.
+    const { client, requests } = gatedModel([
+        [{ name: 'write_ready' }, { name: 'read_file', args: { path: 'a.json' } }],
+        [{ name: 'crop_image', args: { path: 'landing.png', x: 0, y: 0, width: 10, height: 10 } }],
+        [],
+    ]);
+    const toolset = gatedToolset();
+    const runner = createRoleRunner({ client, config: configFor(), toolset });
+    const answer = await runner.run('measurer', { text: 'measure', outputMode: 'read', maxTurns: 3 });
+    assert.equal(answer.error, null);
+    // The read of the first turn ran, and the crop of the second turn ran after it.
+    assert.deepEqual(toolset.ran, ['read_file', 'crop_image']);
+    const second = JSON.stringify(requests[1].input);
+    assert.match(second, /read_file ran with/, 'the read of the turn of the gate was run');
+    assert.match(second, /Write-ready\. The reads of this turn were run/);
+});
+
+test('a writing call made before write_ready is refused and the gate follows the role', async () => {
+    const { client, requests } = gatedModel([
+        [{ name: 'crop_image', args: { path: 'landing.png', x: 0, y: 0, width: 10, height: 10 } }],
+        [{ name: 'write_ready' }],
+        [],
+    ]);
+    const toolset = gatedToolset();
+    const runner = createRoleRunner({ client, config: configFor(), toolset });
+    const answer = await runner.run('measurer', { text: 'measure', outputMode: 'read', maxTurns: 3 });
+    assert.equal(answer.error, null);
+    // The crop was never run: the gate was closed when the call was made.
+    assert.deepEqual(toolset.ran, []);
+    assert.match(JSON.stringify(requests[1].input), /The tool was not run: the write gate was still closed/);
+    // The gate of the executor was closed for the role and is open again when the role is over.
+    assert.equal(toolset.gate.closed, false);
+});

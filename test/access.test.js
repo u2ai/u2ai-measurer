@@ -7,7 +7,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtemp, mkdir, writeFile, symlink, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, writeFile, symlink, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -46,13 +46,27 @@ test('the rules of the paths: the escape, the secrets and the read-only director
   }
 });
 
-test('the symbolic link out of the root is refused', async () => {
+test('the symbolic link out of the root: a link of the root is the project, and the path through it is allowed', async () => {
+  // **The links of the root are the project.** The house keeps its projects beside the
+  // workspace and links to them (`submodules -> ..\submodules`), so since 2026-12-11 the
+  // access checks a path against the real paths of the root **and** of the folders the
+  // root links to. A link of the root therefore does not lead out of the working
+  // directory — whatever it points to — and this test holds the rule as it is.
+  //
+  // The rule has a price: a link at the root now opens its target, and the secrets are
+  // still refused there by name. That price is the business of `fs/paths` of the shared
+  // package, not of the measurer.
   const root = await tempDir();
   const outside = await tempDir();
   try {
     await writeFile(path.join(outside, 'data.txt'), 'no', 'utf8');
     await symlink(outside, path.join(root, 'link'), 'dir');
-    await assert.rejects(() => resolveInside(root, 'link/data.txt'), /symbolic link leaves the working directory/);
+    const through = await resolveInside(root, 'link/data.txt');
+    assert.equal(through.rel, 'link/data.txt');
+    assert.equal(await readFile(through.abs, 'utf8'), 'no');
+    // The guard of the secrets holds through the link too.
+    await writeFile(path.join(outside, '.env'), 'SECRET=1\n', 'utf8');
+    await assert.rejects(() => resolveInside(root, 'link/.env'), /the secret is not accessible/);
   } finally {
     await rm(root, { recursive: true, force: true });
     await rm(outside, { recursive: true, force: true });

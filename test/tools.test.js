@@ -10,8 +10,9 @@ import os from 'node:os';
 import { mkdtemp, mkdir, rm, writeFile, readFile, stat } from 'node:fs/promises';
 import sharp from 'sharp';
 
-import { createToolset, externalCliCandidates, mcpToolEntries, resolveExternalCli } from '../src/agent/tools.js';
+import { createToolset, externalCliCandidates, mcpToolEntries, resolveExternalCli, READ_TOOLS_OF_GATE } from '../src/agent/tools.js';
 import { CONFIG_KEYS, TOOL_NAMES, TOOL_SPECS, enabledToolNames, toolEnabled, toolSpecs } from '../src/agent/tool-specs.js';
+import { READ_ONLY_TOOLS } from '../src/roles/index.js';
 
 /**
  * A working directory with a picture and a text file.
@@ -44,6 +45,74 @@ test('the catalogue holds every tool of the measurer', () => {
         assert.ok(TOOL_NAMES.includes(name), `${name} is missing`);
         assert.ok(TOOL_SPECS[name].description.length > 10);
         assert.equal(toolSpecKey(name), TOOL_SPECS[name].configKey);
+    }
+});
+
+test('the role and the executor agree on what an inspection tool is', () => {
+    // The role gates its own calls by one list and the programs of Code Mode by the other.
+    // A tool in one list and not in the other would be refused on one road and run on the
+    // other, and the model would learn two different rules.
+    assert.deepEqual([...READ_TOOLS_OF_GATE].sort(), [...READ_ONLY_TOOLS].sort());
+});
+
+test('list_files falls back to the disk when the map of the run knows no file of the folder', async () => {
+    const { root, cleanup } = await workspace();
+    try {
+        // The stages write their sheets after the map was built, and the map does not
+        // know them. `list_files` used to answer "(no files)" for a folder that had
+        // files on the disk, while `read_file` of the same folder found them.
+        await mkdir(path.join(root, 'measurements', 'stages'), { recursive: true });
+        await writeFile(path.join(root, 'measurements', 'stages', 'crops.json'), '{}\n', 'utf-8');
+        const map = { enabled: true, data: { version: 1, id: 'w1', files: { 'notes.md': {} } } };
+        const toolset = createToolset({ root, config: { tools: {} }, map });
+        const answer = await toolset.execute('list_files', { path: 'measurements', depth: 3 });
+        assert.match(answer, /measurements\/stages\/crops\.json/);
+        // A folder the map knows is still answered from the map.
+        const fromMap = await toolset.execute('list_files', { path: '.', depth: 1 });
+        assert.equal(fromMap, 'notes.md');
+    } finally {
+        await cleanup();
+    }
+});
+
+test('a closed write gate cuts a program of Code Mode down to the inspection tools', async () => {
+    const { root, cleanup } = await workspace();
+    try {
+        const toolset = createToolset({ root, config: { tools: {} }, writeDirs: [path.join(root, 'out')] });
+        toolset.setWriteGate(false);
+        assert.equal(toolset.writeGate(), false);
+        // The program may read, and the read runs.
+        const read = await toolset.execute('code_mode', {
+            code: 'return await tools.read_file({ path: "notes.md" });',
+            purpose: 'read the notes',
+        });
+        assert.match(read, /The program ran\./);
+        assert.match(read, /quick brown fox/);
+        // A crop is not in the catalogue of the program: the sandbox refuses the name.
+        const crop = await toolset.execute('code_mode', {
+            code: 'return await tools.crop_image({ path: "picture.png", x: 0, y: 0, width: 10, height: 10 });',
+            purpose: 'crop the picture',
+        });
+        assert.doesNotMatch(crop, /The program ran\./);
+        assert.match(crop, /crop_image/);
+        // The write of the access is refused with the words of the gate.
+        const written = await toolset.execute('code_mode', {
+            code: 'return await library.call("access.writeFile", [{ path: "out/notes.txt", content: "x" }]);',
+            purpose: 'write a file',
+        });
+        assert.doesNotMatch(written, /The program ran\./);
+        assert.match(written, /write gate was still closed/);
+        await assert.rejects(() => stat(path.join(root, 'out', 'notes.txt')));
+        // The gate opens, and the same crop runs.
+        toolset.setWriteGate(true);
+        const after = await toolset.execute('code_mode', {
+            code: 'return await tools.crop_image({ path: "picture.png", x: 0, y: 0, width: 10, height: 10, output: "out/crop.png" });',
+            purpose: 'crop the picture',
+        });
+        assert.match(after, /The program ran\./);
+        assert.match(after, /Cropped to out\/crop\.png/);
+    } finally {
+        await cleanup();
     }
 });
 

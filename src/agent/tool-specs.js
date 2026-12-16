@@ -250,8 +250,10 @@ const OWN_TOOL_SPECS = Object.freeze({
             + '`shared` is the shared block of the run; `allocate(bytes)` gives a block of memory; '
             + '`library.call("magick.ImageMagick.read", ...)` reaches the libraries of the house; '
             + '`console.log` writes to the output of the run. The program is sandboxed: a loop that never '
-            + 'ends is stopped, and a mistake is an error, not a crash of the run. This tool writes: it is '
-            + 'behind the write gate, and it earns the budget of the write.',
+            + 'ends is stopped, and a mistake is an error, not a crash of the run. This tool is open from '
+            + 'the first turn: a program that only inspects runs right away, but while the write gate is '
+            + 'closed the program sees the inspection tools only, and a writing or cropping call it '
+            + 'makes is refused. Call write_ready first when the program has to write or crop.',
         parameters: {
             type: 'object',
             properties: {

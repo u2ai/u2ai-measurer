@@ -197,12 +197,18 @@ test('файл пишется целиком: временного файла н
     }
 });
 
-test('упавшая запись не оставляет временного файла', async () => {
+test('упавшая запись не оставляет временного файла и не трогает папку-цель', async () => {
     const { root, cleanup } = await project();
     try {
         const target = path.join(root, 'locked');
         await mkdir(target, { recursive: true });
-        await assert.rejects(async () => writeFileAtomic(target, 'new\n'));
+        // В папке-цели лежит файл: запись поверх папки не должна его потерять. Диск RAM
+        // дома принимает такой rename молча — и кладёт файл внутрь папки или заменяет
+        // папку файлом, поэтому цель проверяется до rename.
+        await writeFile(path.join(target, 'keep.txt'), 'keep\n', 'utf8');
+        await assert.rejects(async () => writeFileAtomic(target, 'new\n'), /is not a file/);
+        assert.deepEqual(await readdir(target), ['keep.txt'], 'содержимое папки-цели не тронуто');
+        assert.equal(await readFile(path.join(target, 'keep.txt'), 'utf8'), 'keep\n');
         const left = await readdir(root);
         assert.ok(!left.some((name) => name.includes('.tmp-')), 'временный файл не остался');
     } finally {

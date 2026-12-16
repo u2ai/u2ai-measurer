@@ -141,13 +141,13 @@ export function roleContext(config, name) {
 }
 
 /** Tools that inspect data without writing files, cropping images, or invoking another CLI. */
-const READ_ONLY_TOOLS = new Set([
+export const READ_ONLY_TOOLS = new Set([
     'view_image', 'sample_colors', 'parse_color', 'list_files', 'read_file', 'read_skill', 'search_files',
 ]);
 const WRITE_READY_TOOL = Object.freeze({
     type: 'function',
     name: 'write_ready',
-    description: 'Signal that inspection is complete and you are ready to create or change files, images, or external artifacts. Call this alone before any such tool; the next turn gets the full output budget and the remaining tools.',
+    description: 'Signal that inspection is complete and you are ready to create or change files, images, or external artifacts. Call this before any such tool; the next turn gets the full output budget and the remaining tools. A writing or cropping tool called in the same turn as this one, or before it, is not run.',
     parameters: { type: 'object', properties: {}, required: [], additionalProperties: false },
 });
 /**
@@ -299,11 +299,24 @@ export function createRoleRunner({ client, config = {}, model = null, effort = n
         const allTools = Array.isArray(tools) ? tools : [];
         const readTools = allTools.filter((tool) => READ_ONLY_TOOLS.has(String(tool?.name ?? '')));
         const hasActionTools = outputMode === 'read' && readTools.length < allTools.length;
-        const preWriteTools = [...readTools, ...(hasActionTools ? [WRITE_READY_TOOL] : [])];
+        // **Code Mode открыт и в фазе чтения.** Программа — это способ вызывать инструменты,
+        // а не запись сама по себе: программа, которая читает пять файлов, — это чтение.
+        // Пока ворота закрыты, исполнитель даёт программе каталог только из инструментов
+        // чтения (`programNames` и `setWriteGate` в agent/tools), поэтому открытый
+        // `code_mode` ничего не открывает лишнего. Без этого модель читает инструкцию Code
+        // Mode, вызывает `code_mode`, которого нет в её списке, и тратит ходы на отказы,
+        // пока ходы не кончатся.
+        const codeModeTool = allTools.find((tool) => String(tool?.name ?? '') === 'code_mode') ?? null;
+        const preWriteTools = [
+            ...readTools,
+            ...(hasActionTools && codeModeTool ? [codeModeTool] : []),
+            ...(hasActionTools ? [WRITE_READY_TOOL] : []),
+        ];
         const schemaTool = schema ? (schemaName ?? 'response') : null;
-        // Code Mode is a write: the program calls the tools of this process, and this process
-        // writes the files. It stands behind the write gate like any other write, and the turn
-        // that carries it earns the budget of the write.
+        // Code Mode travels with the role from the first turn, and its program may write
+        // through the tools of this process. The turn that carries a writing program earns
+        // the budget of the write; the gate of the program itself follows `writeReady`
+        // through `toolset.setWriteGate`.
         const hasCodeMode = allTools.some((tool) => String(tool?.name ?? '') === 'code_mode');
 
         // Where the schema travels.
@@ -326,10 +339,10 @@ export function createRoleRunner({ client, config = {}, model = null, effort = n
             skillText,
             brief,
             hasActionTools
-                ? 'Before creating or changing files, images, or external artifacts, call `write_ready` alone. Until then, only inspection tools are available. After `write_ready`, continue with the requested action; the next turn has the full output budget.'
+                ? 'Before creating or changing files, images, or external artifacts, call `write_ready`. Until then, only inspection tools are available and every other call is answered with "The tool was not run". After `write_ready`, continue with the requested action in the next turn; that turn has the full output budget. `write_ready` may travel together with inspection calls of the same turn — they are run — but a writing or cropping call made before `write_ready` is never run, so make those calls in the turn after it.'
                 : '',
             hasCodeMode
-                ? codeModeInstruction(allTools.map((tool) => String(tool?.name ?? '')).filter((tool) => tool !== 'code_mode'))
+                ? `${codeModeInstruction(allTools.map((tool) => String(tool?.name ?? '')).filter((tool) => tool !== 'code_mode'))}\n\n**Code Mode and the write gate.** \`code_mode\` is open from the first turn. A program that only inspects — reads files, lists directories, samples colours, looks at pictures — runs right away. While the write gate is closed, the program sees the inspection tools only, and a writing or cropping call it makes, like \`crop_image\` or \`access.writeFile\`, is refused with the same words as a direct call made too early. Call \`write_ready\` first when the program has to write or crop; it may travel together with the reads of the same turn.`
                 : '',
         ].filter(Boolean).join('\n\n');
         if (!baseInstructions) {
@@ -368,6 +381,12 @@ export function createRoleRunner({ client, config = {}, model = null, effort = n
             let answer = null;
             let prose = '';
             let writeReady = false;
+            // The gate of the executor follows the gate of the role: a program of Code Mode
+            // that runs before `write_ready` sees the inspection tools only. The gate is
+            // closed for every attempt from the start; the caller opens it again when the
+            // attempt is over, because the toolset is shared by the stages and the next
+            // role closes it for itself.
+            if (hasActionTools) toolset?.setWriteGate?.(false);
             const turns = Math.max(1, Number.isSafeInteger(maxTurns) ? maxTurns : 1);
             for (let turn = 0; turn < turns; turn++) {
                 // The model has to know how much budget is left: a model that does not know it
@@ -427,6 +446,18 @@ export function createRoleRunner({ client, config = {}, model = null, effort = n
 
                 // Run the calls and feed the results back to the model.
                 const readyAtTurnStart = writeReady;
+                // **Ворота открываются и вместе с чтением.** Модель вызывает `write_ready`
+                // рядом с инструментами чтения — или пишет программу, которая читает. Ворота,
+                // которые открываются только в одиночном вызове, заставляют модель
+                // повторять тот же ход, пока ходы не кончатся: чтение выполнено, а запись
+                // всё ещё закрыта. Чтения из этого же хода выполняются, запись — нет:
+                // она ждёт следующего хода, где у модели будет полный бюджет.
+                const gateOpener = workCalls.find((call) => call.name === WRITE_READY_TOOL.name && !call.parseError);
+                if (gateOpener && !readyAtTurnStart) {
+                    writeReady = true;
+                    toolset?.setWriteGate?.(true);
+                    onEvent?.({ type: 'role.write_ready', role: name, stage });
+                }
                 for (const [index, call] of workCalls.entries()) {
                     // The id of the call in the words of the API: it is the id that has to
                     // be echoed in the `function_call_output` of the next request.
@@ -438,16 +469,14 @@ export function createRoleRunner({ client, config = {}, model = null, effort = n
                         onEvent?.({ type: 'tool.call', name: call.name, arguments: call.arguments });
                     }
                     try {
-                        if (call.name === WRITE_READY_TOOL.name && !readyAtTurnStart && workCalls.length === 1 && parsed.toolCalls.length === 1 && !call.parseError) {
-                            writeReady = true;
-                            output = 'Write-ready. The next turn has the full output budget and the remaining tools.';
-                            onEvent?.({ type: 'role.write_ready', role: name, stage });
-                        } else if (call.parseError) {
+                        if (call.parseError) {
                             output = `Tool error: the arguments of the call are not a JSON object (${call.parseError}). Call it again with valid JSON.`;
-                        } else if (!readyAtTurnStart && !READ_ONLY_TOOLS.has(call.name)) {
-                            output = 'The tool was not run: call write_ready first. The next turn will have the full output budget.';
                         } else if (call.name === WRITE_READY_TOOL.name) {
-                            output = 'write_ready must be called alone, before any action-capable tool.';
+                            output = readyAtTurnStart
+                                ? 'Write-ready was already signalled: the writing tools are open. Call them now.'
+                                : 'Write-ready. The reads of this turn were run. The next turn has the full output budget and the remaining tools.';
+                        } else if (!readyAtTurnStart && !READ_ONLY_TOOLS.has(call.name)) {
+                            output = 'The tool was not run: the write gate was still closed when this call was made — call write_ready first, and make the writing calls in the turn after it. The next turn will have the full output budget.';
                         } else {
                             output = await toolset.execute(call.name, call.arguments);
                         }
@@ -577,6 +606,10 @@ export function createRoleRunner({ client, config = {}, model = null, effort = n
                 usage: last?.usage ?? null, error: error?.message ?? String(error),
                 model: usedModel, trace, schemaProblems: checkAnswer(),
             };
+        } finally {
+            // The role is over, or it failed: the gate of the executor is open again, and
+            // the stage that writes its own artifacts through the toolset is not refused.
+            toolset?.setWriteGate?.(true);
         }
 
         // The answer of the role goes into the context: the next role builds on it instead of

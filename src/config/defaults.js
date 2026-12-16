@@ -82,7 +82,7 @@ export const defaults = {
    */
   modelGroups: {},
 
-  reasoning: { effort: 'high', summary: 'auto', mode: null },
+  reasoning: { effort: 'xhigh', summary: 'auto', mode: null },
   retries: 3,
   /**
    * The idle timeout of a request, in milliseconds.
@@ -268,14 +268,14 @@ export const defaults = {
       /** Cap of the fragments one run cuts; 0 lifts the cap. */
       maxCrops: 192,
       /** The effort the stage asks for. */
-      effort: 'high',
+      effort: 'xhigh',
     },
     measure: {
       enabled: true,
       /** Max agent turns the measurer may spend. */
       maxTurns: 8,
       /** The effort the stage asks for: the geometry is a style decision, so it asks for a lot. */
-      effort: 'high',
+      effort: 'xhigh',
     },
     recognize: {
       enabled: true,
@@ -315,7 +315,7 @@ export const defaults = {
       /** Max agent turns for the designer role. */
       maxTurns: 16,
       /** The effort the stage asks for: the direction is a style decision, so it asks for a lot. */
-      effort: 'high',
+      effort: 'xhigh',
       /** Write an HTML skeleton next to the design direction. */
       template: true,
     },
