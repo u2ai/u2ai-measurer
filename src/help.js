@@ -71,6 +71,7 @@ Options:
       --rows <n>        The rows of the split grid.
       --cols <n>        The columns of the split grid.
       --out-dir <dir>   Where the tiles are written.
+      --grid <px|off>   Snap the boxes and the spacing to a pixel grid (default: 8px, tolerance 2px).
       --dry-run         Print the plan and stop.
       --verbose         Print more.
       --json            One json object per line on stdout.

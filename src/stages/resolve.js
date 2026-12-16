@@ -31,6 +31,7 @@ import path from 'node:path';
 import { cp, mkdir, stat } from 'node:fs/promises';
 import { MEASUREMENT_SCHEMA } from '../agent/schemas.js';
 import { cropSlug, deliveryRel, readStageFile } from './artifacts.js';
+import { alignmentNote, alignmentOptions } from '../image/align.js';
 import { toPosix } from '@u2ai/shared/agent-paths-words';
 import { writeFileAtomic } from '@u2ai/shared/house';
 
@@ -240,6 +241,7 @@ export function buildSheet({ segmentation = null, geometry = null, recognition =
                 kind: String(zone?.kind ?? 'other'),
                 text: String(text?.text ?? ''),
                 box: zone?.box ?? null,
+                ...(zone?.rawBox ? { rawBox: zone.rawBox } : {}),
                 display: String(number?.display ?? ''),
                 rotation: Number.isFinite(number?.rotation) ? number.rotation : null,
                 borders: String(number?.borders ?? ''),
@@ -263,6 +265,7 @@ export function buildSheet({ segmentation = null, geometry = null, recognition =
                     }
                     : null,
                 confidence: String(number?.confidence ?? 'unknown'),
+                ...(number?.rawAlignment ? { rawAlignment: number.rawAlignment } : {}),
                 colors,
                 source: file || null,
                 notes: [String(zone?.notes ?? ''), String(number?.notes ?? ''), String(text?.notes ?? '')]
@@ -278,6 +281,7 @@ export function buildSheet({ segmentation = null, geometry = null, recognition =
                     name,
                     kind: String(zone?.kind ?? 'other'),
                     box: zone?.box ?? null,
+                    ...(zone?.rawBox ? { rawBox: zone.rawBox } : {}),
                     how: String(zone?.role ?? ''),
                     use: String(zone?.use ?? ''),
                     source: file || null,
@@ -293,6 +297,7 @@ export function buildSheet({ segmentation = null, geometry = null, recognition =
                 unit: String(rule?.unit ?? ''),
                 css: String(rule?.css ?? ''),
                 from: String(rule?.from ?? ''),
+                ...(Number.isFinite(rule?.rawValue) ? { rawValue: rule.rawValue } : {}),
             });
         }
     }
@@ -476,6 +481,13 @@ export function buildDesignMd(sheet, palette = null) {
     lines.push(`- Root font size: ${Number.isFinite(units?.rootFontSize) ? `${units.rootFontSize}px` : 'not established'}`);
     lines.push(`- Preferred CSS units: ${(units?.preferred ?? []).join(', ') || '—'}`);
     if (units?.notes) lines.push(`- Notes: ${units.notes}`);
+    const grid = sheet?.alignment ?? null;
+    if (grid && Number.isFinite(Number(grid.grid))) {
+        lines.push('', '## Grid alignment', '');
+        lines.push(`- Grid: ${grid.grid}px`);
+        lines.push(`- Tolerance: ${grid.tolerance === null || grid.tolerance === undefined ? 'hard snap' : `±${grid.tolerance}px`}`);
+        if (grid.note) lines.push(`- ${grid.note}`);
+    }
 
     if (assumptions.length) {
         lines.push('', '## Assumptions', '');
@@ -510,6 +522,11 @@ export function buildReport(sheet, { crops = [] } = {}) {
         '',
     ];
     if (sheet?.summary) lines.push(sheet.summary, '');
+    const grid = sheet?.alignment ?? null;
+    if (grid && Number.isFinite(Number(grid.grid))) {
+        lines.push(`**Grid alignment:** ${grid.grid}px, ${grid.tolerance === null || grid.tolerance === undefined ? 'hard snap' : `±${grid.tolerance}px tolerance`}  `);
+        lines.push('');
+    }
 
     lines.push('## Counts', '');
     lines.push(`- Elements: ${elements.length}`);
@@ -621,17 +638,26 @@ export async function runResolve(state, notify = () => {}) {
     const pointed = repointCrops(sheet, gathered.map);
 
     const paletteFile = buildPalette(pointed);
-    const { css, tokens } = buildTokens(pointed, paletteFile);
-    const designMd = buildDesignMd(pointed, paletteFile);
-    const report = buildReport(pointed, { crops: gathered.crops });
+    // The alignment of the run is told as it is: the sheet says which grid was on.
+    // (In the ai mode the sheet was just rewritten from the resolver answer, which carries no
+    // alignment block — the grid of the run is a fact about the harness, so it is put back.)
+    const alignmentOpt = alignmentOptions(config, null);
+    const alignedSheet = { ...pointed };
+    if (alignmentOpt) {
+        alignedSheet.alignment = { grid: alignmentOpt.grid, tolerance: alignmentOpt.tolerance, note: alignmentNote(alignmentOpt) };
+    }
+    const { css, tokens } = buildTokens(alignedSheet, paletteFile);
+    const designMd = buildDesignMd(alignedSheet, paletteFile);
+    const report = buildReport(alignedSheet, { crops: gathered.crops });
 
     const measurements = {
-        ...pointed,
+        ...alignedSheet,
         crops: gathered.crops.map((item) => ({
             kind: String(item?.kind ?? ''),
             name: String(item?.name ?? ''),
             crop: toPosix(String(item?.crop ?? '')),
             box: item?.box ?? null,
+            ...(item?.rawBox ? { rawBox: item.rawBox } : {}),
         })),
         conclusion: null,
         generatedBy: 'ai-measure',

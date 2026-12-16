@@ -21,6 +21,7 @@
 import { SEGMENTATION_SCHEMA, schemaProblemsText } from '../agent/schemas.js';
 import { attachReference, attachmentBlock, pictureBlock, splitReferences } from './references.js';
 import { scaleBox, writeStageFile } from './artifacts.js';
+import { alignBox, alignmentNote, alignmentOptions } from '../image/align.js';
 
 /**
  * Run the segmentation stage.
@@ -101,16 +102,23 @@ export async function runSegmentStage({
             warnings.push(`The segmentation of ${item.rel} does not follow the schema: ${issues}.`);
         }
         const zones = [];
+        const alignment = alignmentOptions(config, 'segmentate');
+        const canvas = { x: 0, y: 0, width: image.sourceWidth, height: image.sourceHeight };
+        let alignedZones = 0;
         for (const zone of Array.isArray(data.zones) ? data.zones : []) {
-            const box = scaleBox(zone?.box, image.scale);
-            if (!box) {
+            const scaled = scaleBox(zone?.box, image.scale);
+            if (!scaled) {
                 warnings.push(`The zone "${String(zone?.name ?? '')}" of ${item.rel} has no usable box.`);
                 continue;
             }
+            const aligned = alignment ? alignBox(scaled, { ...alignment, canvas }) : null;
+            const box = aligned?.box ?? scaled;
+            if (aligned?.changed) alignedZones += 1;
             zones.push({
                 name: String(zone?.name ?? ''),
                 kind: String(zone?.kind ?? 'other'),
                 box,
+                ...(aligned?.changed ? { rawBox: aligned.raw } : {}),
                 role: String(zone?.role ?? ''),
                 use: String(zone?.use ?? ''),
                 crop: String(zone?.crop ?? 'none'),
@@ -121,12 +129,13 @@ export async function runSegmentStage({
         sources.push({
             source: item.rel,
             summary: String(data.summary ?? ''),
-            canvas: { x: 0, y: 0, width: image.sourceWidth, height: image.sourceHeight },
+            canvas,
             scale: image.scale,
+            ...(alignment ? { alignment: { grid: alignment.grid, tolerance: alignment.tolerance, note: alignmentNote(alignment) } } : {}),
             zones,
             notes: String(data.notes ?? ''),
         });
-        notify?.({ type: 'segment.zones', source: item.rel, zones: zones.length });
+        notify?.({ type: 'segment.zones', source: item.rel, zones: zones.length, alignedZones });
     }
 
     if (!sources.length) {

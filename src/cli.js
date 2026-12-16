@@ -24,6 +24,7 @@ import { runPipeline } from './shared/pipeline.js';
 import { sampleColors } from './image/colors.js';
 import { rasterCrop, rasterInfo, rasterSplit } from './image/sharp.js';
 import { clampRect } from './image/crop.js';
+import { gridOverride } from './image/align.js';
 import { documentationFor, documentationNames } from './agent/documentation.js';
 import { discoverSkills, listSkillPacks } from './agent/skills.js';
 import { buildPalette, buildTokens } from './stages/resolve.js';
@@ -85,6 +86,7 @@ export function parseArgv(argv) {
             output: { type: 'string' },
             rows: { type: 'string' },
             cols: { type: 'string' },
+            grid: { type: 'string' },
             'out-dir': { type: 'string' },
             verbose: { type: 'boolean', default: false },
             'dry-run': { type: 'boolean', default: false },
@@ -140,6 +142,7 @@ export function parseArgv(argv) {
         output: parsed.values.output ?? null,
         rows: parsed.values.rows ?? null,
         cols: parsed.values.cols ?? null,
+        grid: parsed.values.grid ?? null,
         verbose: parsed.values.verbose === true,
         dryRun: parsed.values['dry-run'] === true,
         help: parsed.values.help === true,
@@ -390,6 +393,13 @@ export async function main(argv = process.argv.slice(2), { renderer: given = nul
     } catch (error) {
         console.error(error?.message ?? String(error));
         return EXIT.failure;
+    }
+
+    // The grid alignment override of the command line: a number of pixels or `off`.
+    const grid = gridOverride(opts.grid);
+    if (grid?.error) return usage(grid.error);
+    if (grid) {
+        config.alignment = { ...(config.alignment ?? {}), ...grid };
     }
 
     // The local commands: no model, no API key.

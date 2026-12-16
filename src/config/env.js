@@ -101,6 +101,20 @@ export function fromEnv(env = process.env) {
     else if (flag === '1' || flag === 'true') set(['stages', stage, 'enabled'], true);
   }
 
+  // --- alignment ------------------------------------------------------------
+  if (typeof env.AI_MEASURE_ALIGN_GRID === 'string' && env.AI_MEASURE_ALIGN_GRID.trim()) {
+    const text = env.AI_MEASURE_ALIGN_GRID.trim().toLowerCase();
+    if (['off', 'none', 'false', '0'].includes(text)) set(['alignment', 'enabled'], false);
+    else if (intInRange(text, 2, 256) != null) set(['alignment', 'grid'], intInRange(text, 2, 256));
+  }
+  if (env.AI_MEASURE_ALIGN_TOLERANCE !== undefined && env.AI_MEASURE_ALIGN_TOLERANCE !== '') {
+    if (String(env.AI_MEASURE_ALIGN_TOLERANCE).trim().toLowerCase() === 'null') {
+      out.alignment = { ...(out.alignment ?? {}), tolerance: null };
+    } else if (Number.isFinite(Number(env.AI_MEASURE_ALIGN_TOLERANCE)) && Number(env.AI_MEASURE_ALIGN_TOLERANCE) >= 0) {
+      set(['alignment', 'tolerance'], Number(env.AI_MEASURE_ALIGN_TOLERANCE));
+    }
+  }
+
   return out;
 }
 

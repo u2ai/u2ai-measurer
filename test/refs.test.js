@@ -84,7 +84,7 @@ test('a family of models may be untrusted with a role', () => {
     const config = configFor({ model: 'family:gemini' });
     config.house.untrusted = { 'family:gemini': ['cropper'] };
     const cropper = resolveRole(config, 'cropper', { effort: 'high' });
-    assert.equal(cropper.model, 'z-ai/glm-5.4');
+    assert.equal(cropper.model, 'openai/gpt-6.1-terra');
 });
 
 test('a group of models answers with the member that fits the work', () => {

@@ -169,6 +169,7 @@ The first positional is the command when it names one, so `ai-measure screen.png
 | `-x, --y, --width, --height` | The rectangle of the crop. |
 | `--output <file>` | Where the crop or the token file is written. |
 | `--rows, --cols` | The grid of the split. |
+| `--grid <px\|off>` | Snap boxes and spacing to a pixel grid (default 8px; `off` turns the correction off). |
 | `--out-dir <dir>` | Where the tiles are written. |
 | `--dry-run` | Print the plan and stop. |
 | `--verbose` | Print more. |
@@ -310,8 +311,10 @@ the live answers of it:
 | `minimax/minimax-m3.1-flash` | 1M tokens (4 MiB) | 524K | `xhigh` | `low`, `medium`, `high`, `xhigh` |
 | `moonshotai/kimi-k3.1-pro` | 1M tokens (4 MiB) | 944K | `medium` | `none`, `low`, `medium` |
 | `openai/gpt-6-luna` | 272K tokens | 128K | `xhigh` | `low`, `medium`, `high`, `xhigh` |
+| `deepseek/deepseek-v4.1-flash-1214` | 4M tokens | 393K | `xhigh` | `none`, `low`, `medium`, `high`, `xhigh` |
 
-GPT-6 Luna is the default model of the run. The Gemini card names the four levels of its effort
+`deepseek/deepseek-v4.1-flash-1214` is the default model of the run and the safe model of the
+house. The Gemini card names the four levels of its effort
 and has no `none`, so the reasoning off is raised to `low`. MiniMax refuses to work without
 reasoning, so `none` is raised to `low` there too. The Kimi takes the reasoning off without a refusal and
 answers in a fraction of the time, so `none` stays on its ladder — the levels above `medium`
@@ -439,6 +442,12 @@ plan is a fact the reader needs — it is told as a warning, not as a silence.
 
 - The geometry of every element in the pixels of the reference: the box, the padding, the margin,
   the gap, the radius, the borders.
+- The grid alignment correction (unless `alignment.enabled: false`): the edges of a zone and of
+  a fragment, the spacing numbers, the radius and the px rules that sit within `alignment.tolerance`
+  of a line of the `alignment.grid` grid (8px by default, 2px tolerance) are snapped onto it.
+  The raw values stay in `rawBox`, `rawAlignment` and `rawValue`; typography is untouched unless
+  `alignment.typography: true`. The sheet, `DESIGN.md` and `report.md` name the grid of the run.
+  `--grid 16` or `--grid off` overrides the config for one run.
 - The typography: the role, the family, the size, the weight, the line height, the tracking.
 - The colours, sampled from the pixels — not guessed. A colour is `high` confidence only when
   the `sample_colors` tool read it; every colour carries its hex, its OKLCH, its share and the
@@ -668,6 +677,12 @@ The starter file:
     "design": "off",
     "designerMaxTurns": 16
   },
+  "alignment": {
+    "enabled": true,
+    "grid": 8,
+    "tolerance": 2,
+    "typography": false
+  },
   "stages": {
     "segmentate": { "enabled": true, "effort": "high", "maxTurns": 6 },
     "crop": { "enabled": true, "mode": "local", "effort": "medium", "maxTurns": 6 },
@@ -693,6 +708,11 @@ The knobs a user edits most often:
 | `stages.resolve.designMd` / `tokens` / `report` | Whether the resolve stage writes `DESIGN.md`, `tokens.css` and `report.md`. |
 | `agent.design` | `off` \| `auto` \| `always` — when the design stage runs on its own. A stage named on the command line runs anyway. |
 | `agent.designerMaxTurns` | The tool turns the designer may spend. |
+| `alignment.enabled` | `false` switches the grid alignment correction off for every stage. |
+| `alignment.grid` | The step of the grid in source pixels: `4`, `8`, `16`, ... (default `8`). |
+| `alignment.tolerance` | How far a value may be from a grid line and still be snapped; `null` = hard snap (default `2`). |
+| `alignment.typography` | `true` also aligns font size and line height (type is off by default: 14px and 4px radius are real values). |
+| `alignment.stages` | Per-stage switches: `segmentate`, `crop`, `measure`, `recognize` (all `true` by default). |
 | `output.dir` | Where the artifacts go. |
 | `output.work` | Where the state of the run goes: `.ai/tmp/` by default. It dies with the run. |
 | `context.enabled` | `false` keeps no context of the run: the stages share nothing and every answer is read again. |

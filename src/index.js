@@ -14,6 +14,7 @@ export * from '@u2ai/shared/openai-chat';
 export * from './config.js';
 export * from './image/sharp.js';
 export * from './image/crop.js';
+export * from './image/align.js';
 export * from './image/colors.js';
 export * from './image/quantizer.js';
 export * from '@u2ai/shared/model';

@@ -13,7 +13,7 @@ import { ENUMS } from './constants.js';
 export const defaults = {
   // --- API -----------------------------------------------------------------
   /** Text model for the role agents. */
-  model: 'z-ai/glm-5.4',
+  model: 'openai/gpt-6.1-terra',
   /** Endpoint of the text API; backends[] below can override it. */
   baseURL: 'https://routerai.ru/api/v1',
   apiKey: null,
@@ -45,7 +45,7 @@ export const defaults = {
    */
   house: {
     models: {},
-    safe: { model: 'z-ai/glm-5.4', effort: 'xhigh' },
+    safe: { model: 'openai/gpt-6.1-terra', effort: 'xhigh' },
     untrusted: { 'google/gemini-4-hydrogen': ['segmentator', 'cropper', 'recognizer'] },
     /**
      * The path of the ranks of the models of the house in their families.
@@ -212,6 +212,26 @@ export const defaults = {
     maxFileBytes: 32 * 1024,
     /** The most lines the map keeps of one file; a longer one is searched on the disk. */
     maxLines: 400,
+  },
+
+  // --- grid alignment ---------------------------------------------------------
+  /**
+   * Alignment correction: snap the edges of the boxes and the spacing numbers to a pixel grid.
+   *
+   * Designers work on a grid (4, 8 or 16 px), and a vision model names an edge a pixel or two
+   * off it. A value within `tolerance` of a grid line is moved onto the line; a value further
+   * away stays as it was measured. `tolerance: null` is a hard snap. The typography is not
+   * touched unless `typography: true`.
+   */
+  alignment: {
+    enabled: true,
+    /** The step of the grid in source pixels: 4, 8, 16, ... */
+    grid: 8,
+    /** How far a value may be from a grid line and still be snapped; null = hard snap. */
+    tolerance: 2,
+    /** Whether the typography numbers are aligned too. Off by default. */
+    typography: false,
+    stages: { segmentate: true, crop: true, measure: true, recognize: true },
   },
 
   // --- raster ----------------------------------------------------------------
@@ -400,6 +420,12 @@ export function defaultConfigText() {
     backends: structuredClone(defaults.backends),
     agent: {
       design: defaults.agent.design,
+    },
+    alignment: {
+      enabled: defaults.alignment.enabled,
+      grid: defaults.alignment.grid,
+      tolerance: defaults.alignment.tolerance,
+      typography: defaults.alignment.typography,
     },
     stages: {
       segmentate: { enabled: true },

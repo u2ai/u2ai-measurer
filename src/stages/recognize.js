@@ -22,6 +22,7 @@ import { stat } from 'node:fs/promises';
 import { RECOGNITION_SCHEMA } from '../agent/schemas.js';
 import { attachImage, attachmentBlock, pictureBlock, splitReferences } from './references.js';
 import { cropRelPath, readStageFile, writeStageFile } from './artifacts.js';
+import { alignTypographyText, alignmentNote, alignmentOptions } from '../image/align.js';
 
 /** How many fragments one call may carry. */
 const MAX_FRAGMENTS = 12;
@@ -146,10 +147,20 @@ export async function runRecognizeStage({
             warnings.push(`The recognizer did not return the texts of ${source}.`);
             continue;
         }
+        const alignment = alignmentOptions(config, 'recognize');
+        const alignText = alignment?.typography === true ? alignment : null;
+        let alignedTexts = 0;
+        const texts = (Array.isArray(answer.data.texts) ? answer.data.texts : []).map((text) => {
+            if (!alignText) return text;
+            const result = alignTypographyText(text, alignText);
+            if (result.changed) alignedTexts += 1;
+            return result.changed ? { ...result.text, rawAlignment: result.raw } : result.text;
+        });
         answers.push({
             source,
             summary: String(answer.data.summary ?? ''),
-            texts: Array.isArray(answer.data.texts) ? answer.data.texts : [],
+            ...(alignText ? { alignment: { grid: alignText.grid, tolerance: alignText.tolerance, note: alignmentNote(alignText), alignedTexts } } : {}),
+            texts,
             notes: String(answer.data.notes ?? ''),
         });
         notify?.({ type: 'recognize.texts', source, texts: answers.at(-1).texts.length });

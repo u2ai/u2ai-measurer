@@ -22,6 +22,7 @@ import path from 'node:path';
 import { GEOMETRY_SCHEMA } from '../agent/schemas.js';
 import { attachReference, attachmentBlock, pictureBlock, splitReferences } from './references.js';
 import { cropRelPath, readStageFile, writeStageFile } from './artifacts.js';
+import { alignGeometryElement, alignRule, alignmentNote, alignmentOptions } from '../image/align.js';
 
 /**
  * The zones of one source, as a list a person and a model can read.
@@ -137,6 +138,21 @@ export async function runMeasureStage({
             warnings.push(`The measurer did not return the geometry of ${source}.`);
             continue;
         }
+        const alignment = alignmentOptions(config, 'measure');
+        let alignedNumbers = 0;
+        const elements = (Array.isArray(answer.data.elements) ? answer.data.elements : []).map((element) => {
+            if (!alignment) return element;
+            const result = alignGeometryElement(element, alignment);
+            if (result.changed) alignedNumbers += 1;
+            return result.changed
+                ? { ...result.element, rawAlignment: result.raw }
+                : result.element;
+        });
+        const rules = (Array.isArray(answer.data.rules) ? answer.data.rules : []).map((rule) => {
+            if (!alignment) return rule;
+            const result = alignRule(rule, alignment);
+            return result.changed ? result.rule : rule;
+        });
         answers.push({
             source,
             summary: String(answer.data.summary ?? ''),
@@ -144,8 +160,9 @@ export async function runMeasureStage({
             units: answer.data.units ?? null,
             confidence: String(answer.data.confidence ?? 'unknown'),
             assumptions: Array.isArray(answer.data.assumptions) ? answer.data.assumptions : [],
-            elements: Array.isArray(answer.data.elements) ? answer.data.elements : [],
-            rules: Array.isArray(answer.data.rules) ? answer.data.rules : [],
+            ...(alignment ? { alignment: { grid: alignment.grid, tolerance: alignment.tolerance, note: alignmentNote(alignment), alignedElements: alignedNumbers } } : {}),
+            elements,
+            rules,
             notes: String(answer.data.notes ?? ''),
         });
         notify?.({

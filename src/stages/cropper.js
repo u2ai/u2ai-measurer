@@ -24,6 +24,7 @@ import path from 'node:path';
 import { mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { rasterCrop, rasterInfo } from '../image/sharp.js';
 import { clampRect, sameFragment } from '../image/crop.js';
+import { alignBox, alignmentNote, alignmentOptions } from '../image/align.js';
 import { CROP_PLAN_SCHEMA, schemaProblemsText } from '../agent/schemas.js';
 import { attachReference, attachmentBlock, pictureBlock, splitReferences } from './references.js';
 import { CROPS_DIR, cropRelPath, cropSlug, readStageFile, scaleBox, writeStageFile } from './artifacts.js';
@@ -118,6 +119,7 @@ export async function runCropStage({
     }
 
     const crops = [];
+    const alignment = alignmentOptions(config, 'crop');
     // The rectangles that are already cut, per picture.
     //
     // Two zones of the same picture that name the same object are the same fragment: the model
@@ -149,7 +151,11 @@ export async function runCropStage({
             warnings.push(`The size of ${path.basename(file)} could not be read: the fragment was not cut.`);
             continue;
         }
-        const rect = clampRect(box, info);
+        const clamped = clampRect(box, info);
+        // The alignment is applied to the box of the fragment when the stage is on; the box
+        // is clamped to the frame a second time after the edges moved.
+        const aligned = alignment ? alignBox(clamped, { ...alignment, canvas: info }) : null;
+        const rect = aligned?.changed ? clampRect(aligned.box, info) : clamped;
         const taken = cutRects.get(file) ?? [];
         const twin = taken.find((other) => sameFragment(other, rect));
         if (twin) {
@@ -176,6 +182,7 @@ export async function runCropStage({
                 // stage files, the prompt and the sheet of the delivery.
                 crop: cropRelPath({ root, outDir, crop: `${CROPS_DIR}/${name}` }),
                 box: rect,
+                ...(aligned?.changed ? { rawBox: aligned.raw } : {}),
                 source: source || path.basename(file),
                 role: String(item?.role ?? ''),
                 use: String(item?.use ?? ''),
@@ -200,6 +207,7 @@ export async function runCropStage({
         stage: 'crop',
         mode,
         createdAt: new Date().toISOString(),
+        ...(alignment ? { alignment: { grid: alignment.grid, tolerance: alignment.tolerance, note: alignmentNote(alignment) } } : {}),
         crops,
     }) : null;
     return { crops, file, warnings };

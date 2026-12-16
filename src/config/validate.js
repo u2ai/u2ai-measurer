@@ -298,6 +298,30 @@ function validateMap(section, fail) {
 }
 
 /**
+ * Validate the `alignment` section: the grid alignment correction of the stages.
+ * @param {object} section
+ * @param {(message: string) => never} fail
+ */
+function validateAlignment(section, fail) {
+  const where = 'alignment';
+  if (!isRecord(section)) fail(`${where} должен быть объектом`);
+  for (const key of Object.keys(section)) {
+    if (!(key in defaults.alignment)) fail(`${where}.${key}: неизвестное поле (допустимо: ${Object.keys(defaults.alignment).join(', ')})`);
+  }
+  if (typeof section.enabled !== 'boolean') fail(`${where}.enabled: true | false`);
+  if (!(Number.isSafeInteger(section.grid) && section.grid >= 2 && section.grid <= 256)) fail(`${where}.grid: целое 2..256`);
+  if (section.tolerance !== null && !(Number.isFinite(section.tolerance) && section.tolerance >= 0 && section.tolerance <= section.grid / 2)) {
+    fail(`${where}.tolerance: число 0..${section.grid / 2} или null`);
+  }
+  if (typeof section.typography !== 'boolean') fail(`${where}.typography: true | false`);
+  if (!isRecord(section.stages)) fail(`${where}.stages должен быть объектом`);
+  for (const key of Object.keys(section.stages)) {
+    if (!['segmentate', 'crop', 'measure', 'recognize'].includes(key)) fail(`${where}.stages.${key}: неизвестная стадия (segmentate | crop | measure | recognize)`);
+    if (typeof section.stages[key] !== 'boolean') fail(`${where}.stages.${key}: true | false`);
+  }
+}
+
+/**
  * Throw when any merged value is outside the accepted enums and ranges.
  * @param {object} config
  * @returns {void}
@@ -369,6 +393,8 @@ export function validateConfig(config) {
   for (const [key, value] of Object.entries(c.tools)) {
     if (!(key in defaults.tools) || typeof value !== 'boolean') fail(`tools.${key}: true | false (известные: ${Object.keys(defaults.tools).join(', ')})`);
   }
+
+  validateAlignment(c.alignment, fail);
 
   if (!isRecord(c.raster)) fail('raster должен быть объектом');
   for (const key of Object.keys(c.raster)) if (!(key in defaults.raster)) fail(`raster.${key}: неизвестное поле`);
