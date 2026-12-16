@@ -342,7 +342,7 @@ export function createRoleRunner({ client, config = {}, model = null, effort = n
                 ? 'Before creating or changing files, images, or external artifacts, call `write_ready`. Until then, only inspection tools are available and every other call is answered with "The tool was not run". After `write_ready`, continue with the requested action in the next turn; that turn has the full output budget. `write_ready` may travel together with inspection calls of the same turn — they are run — but a writing or cropping call made before `write_ready` is never run, so make those calls in the turn after it.'
                 : '',
             hasCodeMode
-                ? `${codeModeInstruction(allTools.map((tool) => String(tool?.name ?? '')).filter((tool) => tool !== 'code_mode'))}\n\n**Code Mode and the write gate.** \`code_mode\` is open from the first turn. A program that only inspects — reads files, lists directories, samples colours, looks at pictures — runs right away. While the write gate is closed, the program sees the inspection tools only, and a writing or cropping call it makes, like \`crop_image\` or \`access.writeFile\`, is refused with the same words as a direct call made too early. Call \`write_ready\` first when the program has to write or crop; it may travel together with the reads of the same turn.`
+                ? `${codeModeInstruction(allTools.map((tool) => String(tool?.name ?? '')).filter((tool) => tool !== 'code_mode'))}\n\n**Code Mode and the write gate.** The paragraph above says that Code Mode stands behind the gate of the write. For this role that paragraph is replaced by what follows. \`code_mode\` is open from the first turn. A program that only inspects — reads files, lists directories, samples colours, looks at pictures — runs right away. ${hasActionTools ? 'While the write gate is closed, the program sees the inspection tools only, and a writing or cropping call it makes, like `crop_image` or `access.writeFile`, is refused with the same words as a direct call made too early. Call `write_ready` first when the program has to write or crop; it may travel together with the reads of the same turn.' : 'This role has no write gate: the program may call every tool of the list, and `write_ready` is not among the tools — do not call it, neither from the program nor outside it.'}`
                 : '',
         ].filter(Boolean).join('\n\n');
         if (!baseInstructions) {
@@ -468,6 +468,12 @@ export function createRoleRunner({ client, config = {}, model = null, effort = n
                     if (call.name !== WRITE_READY_TOOL.name) {
                         onEvent?.({ type: 'tool.call', name: call.name, arguments: call.arguments });
                     }
+                    // **The gate refuses only when the role has a gate.** `hasActionTools`
+                    // says whether this role runs behind the write gate at all. A role
+                    // without the gate — the default `report` mode of every stage — must
+                    // run every tool of its list, or the model is refused a tool it was
+                    // given, with no `write_ready` in its list to open the way.
+                    const gated = hasActionTools && !readyAtTurnStart;
                     try {
                         if (call.parseError) {
                             output = `Tool error: the arguments of the call are not a JSON object (${call.parseError}). Call it again with valid JSON.`;
@@ -475,7 +481,7 @@ export function createRoleRunner({ client, config = {}, model = null, effort = n
                             output = readyAtTurnStart
                                 ? 'Write-ready was already signalled: the writing tools are open. Call them now.'
                                 : 'Write-ready. The reads of this turn were run. The next turn has the full output budget and the remaining tools.';
-                        } else if (!readyAtTurnStart && !READ_ONLY_TOOLS.has(call.name)) {
+                        } else if (gated && !READ_ONLY_TOOLS.has(call.name)) {
                             output = 'The tool was not run: the write gate was still closed when this call was made — call write_ready first, and make the writing calls in the turn after it. The next turn will have the full output budget.';
                         } else {
                             output = await toolset.execute(call.name, call.arguments);
@@ -609,7 +615,8 @@ export function createRoleRunner({ client, config = {}, model = null, effort = n
         } finally {
             // The role is over, or it failed: the gate of the executor is open again, and
             // the stage that writes its own artifacts through the toolset is not refused.
-            toolset?.setWriteGate?.(true);
+            // A role without the gate of its own never touched the gate of the executor.
+            if (hasActionTools) toolset?.setWriteGate?.(true);
         }
 
         // The answer of the role goes into the context: the next role builds on it instead of

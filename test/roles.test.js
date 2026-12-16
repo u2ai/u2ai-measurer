@@ -534,3 +534,31 @@ test('a writing call made before write_ready is refused and the gate follows the
     // The gate of the executor was closed for the role and is open again when the role is over.
     assert.equal(toolset.gate.closed, false);
 });
+
+test('a role without the write gate runs every tool of its list — code_mode included', async () => {
+    // The stages call their roles in the default `report` mode, where the role has no write
+    // gate and no `write_ready` in its list. Such a role used to refuse any tool that was
+    // not an inspection tool — `code_mode`, `crop_image` — with the words of the gate, and
+    // the model had no way to open a gate that did not exist.
+    const { client, requests } = gatedModel([
+        [{ name: 'code_mode', args: { code: 'return 1;', purpose: 'probe' } }],
+        [],
+    ]);
+    const toolset = gatedToolset();
+    toolset.specsFor = () => [
+        { type: 'function', name: 'read_file', parameters: { type: 'object' } },
+        { type: 'function', name: 'crop_image', parameters: { type: 'object' } },
+        { type: 'function', name: 'code_mode', parameters: { type: 'object' } },
+    ];
+    const runner = createRoleRunner({ client, config: configFor(), toolset });
+    const answer = await runner.run('segmentator', { text: 'Split the picture.', maxTurns: 2 });
+    assert.equal(answer.error, null);
+    // Every tool of the list was offered from the first turn, and write_ready is not among them.
+    assert.deepEqual(requests[0].tools.map((tool) => tool.name).sort(), ['code_mode', 'crop_image', 'read_file']);
+    // The program ran: the executor was called with the name of the tool.
+    assert.deepEqual(toolset.ran, ['code_mode']);
+    assert.match(JSON.stringify(requests[1].input), /code_mode ran with/);
+    assert.doesNotMatch(JSON.stringify(requests[1].input), /The tool was not run/);
+    // A role without the gate never touches the gate of the executor.
+    assert.equal(toolset.gate.closed, null);
+});
