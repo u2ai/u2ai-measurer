@@ -84,7 +84,7 @@ test('a family of models may be untrusted with a role', () => {
     const config = configFor({ model: 'family:gemini' });
     config.house.untrusted = { 'family:gemini': ['cropper'] };
     const cropper = resolveRole(config, 'cropper', { effort: 'high' });
-    assert.equal(cropper.model, 'deepseek/deepseek-v4.1-flash-1214');
+    assert.equal(cropper.model, 'z-ai/glm-5.4');
 });
 
 test('a group of models answers with the member that fits the work', () => {

@@ -15,7 +15,7 @@ const GEMINI = 'google/gemini-4-hydrogen';
 
 const configFor = (overrides = {}) => ({
     model: GEMINI,
-    reasoning: { effort: 'high' },
+    reasoning: { effort: 'xhigh' },
     roles: { default: {}, segmentator: {}, cropper: {}, measurer: {}, recognizer: {}, designer: {} },
     ...overrides,
 });
@@ -37,7 +37,7 @@ test('the segmentation and the crop plan go to the Kimi with the reasoning at me
     const segmentator = resolveRole(config, 'segmentator', { effort: 'max' });
     assert.equal(segmentator.model, SAFE_MODEL);
     assert.equal(segmentator.effort, SAFE_EFFORT);
-    const cropper = resolveRole(config, 'cropper', { effort: 'high' });
+    const cropper = resolveRole(config, 'cropper', { effort: 'xhigh' });
     assert.equal(cropper.model, SAFE_MODEL);
     assert.equal(cropper.effort, SAFE_EFFORT);
 });
