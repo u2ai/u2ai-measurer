@@ -24,6 +24,7 @@ import { runPipeline } from './shared/pipeline.js';
 import { sampleColors } from './image/colors.js';
 import { rasterCrop, rasterInfo, rasterSplit } from './image/sharp.js';
 import { clampRect } from './image/crop.js';
+import { smartCropFile } from './image/smartcrop.js';
 import { gridOverride } from './image/align.js';
 import { documentationFor, documentationNames } from './agent/documentation.js';
 import { discoverSkills, listSkillPacks } from './agent/skills.js';
@@ -83,6 +84,9 @@ export function parseArgv(argv) {
             y: { type: 'string' },
             width: { type: 'string', short: 'w' },
             height: { type: 'string' },
+            smart: { type: 'boolean', default: false },
+            aspect: { type: 'string' },
+            focus: { type: 'string' },
             output: { type: 'string' },
             rows: { type: 'string' },
             cols: { type: 'string' },
@@ -139,6 +143,9 @@ export function parseArgv(argv) {
         y: parsed.values.y ?? null,
         width: parsed.values.width ?? null,
         height: parsed.values.height ?? null,
+        smart: parsed.values.smart === true,
+        aspect: parsed.values.aspect ?? null,
+        focus: parsed.values.focus ?? null,
         output: parsed.values.output ?? null,
         rows: parsed.values.rows ?? null,
         cols: parsed.values.cols ?? null,
@@ -220,15 +227,18 @@ async function commandCrop(opts) {
     if (!info) return EXIT.failure;
     const width = Number(opts.width);
     const height = Number(opts.height);
-    if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
-        return usage('The crop command needs --width and --height.');
+    const smart = opts.smart === true;
+    if (!smart && (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0)) {
+        return usage('The crop command needs --width and --height, or --smart with --aspect (for example --smart --aspect 16:9).');
     }
-    const box = clampRect({ x: Number(opts.x) || 0, y: Number(opts.y) || 0, width, height }, info);
+    const box = smart
+        ? clampRect(await smartCropFile({ abs, aspect: opts.aspect ?? null, focus: opts.focus ?? null }), info)
+        : clampRect({ x: Number(opts.x) || 0, y: Number(opts.y) || 0, width, height }, info);
     const parsed = path.parse(abs);
-    const output = path.resolve(process.cwd(), opts.output ?? path.join(parsed.dir, `${parsed.name}-crop.png`));
+    const output = path.resolve(process.cwd(), opts.output ?? path.join(parsed.dir, `${parsed.name}-${smart ? 'smart' : 'crop'}.png`));
     await mkdir(path.dirname(output), { recursive: true });
     await rasterCrop({ input: abs, output, ...box });
-    console.log(`Cropped to ${path.relative(process.cwd(), output) || output} (${box.width}×${box.height})`);
+    console.log(`Cropped to ${path.relative(process.cwd(), output) || output} (${box.width}×${box.height}${smart ? ', smart' : ''})`);
     return EXIT.ok;
 }
 

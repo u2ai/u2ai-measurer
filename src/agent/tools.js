@@ -24,6 +24,7 @@ import { rasterInfo, rasterCrop, rasterSplit } from '../image/sharp.js';
 import { sampleColors, contrastRatio } from '../image/colors.js';
 import { describeColor as describeCssColor } from '../image/color-space.js';
 import { clampRect } from '../image/crop.js';
+import { smartCropFile } from '../image/smartcrop.js';
 import { toolSpecs as buildSpecs } from './tool-specs.js';
 import { readSkill } from './skills.js';
 import { isInside, resolveInside, toPosix } from '@u2ai/shared/agent-paths-words';
@@ -529,10 +530,23 @@ export function createToolset({ root, config, role = null, mcp = [], writeDirs =
                     : path.join(parsed.dir, fallbackName);
                 const target = await writePath(args.output ?? fallback);
                 const info = await rasterInfo(located.abs);
-                const box = clampRect(args, info);
+                const smart = args.smart === true || args.smart === 1 || args.smart === '1' || args.smart === 'true';
+                if (!smart && !(Number(args.width) > 0 && Number(args.height) > 0)) {
+                    return 'The crop_image tool needs x, y, width and height, or smart=1 with aspect (for example "16:9").';
+                }
+                const box = smart
+                    ? clampRect(
+                        await smartCropFile({
+                            abs: located.abs,
+                            aspect: args.aspect ?? null,
+                            focus: args.focus ?? null,
+                        }),
+                        info,
+                    )
+                    : clampRect(args, info);
                 await rasterCrop({ input: located.abs, output: target.abs, ...box });
                 await rememberInMap(target.rel);
-                return `Cropped to ${target.rel} (${box.width}×${box.height})`;
+                return `Cropped to ${target.rel} (${box.width}×${box.height}${smart ? ', smart' : ''})`;
             }
             case 'split_image': {
                 const located = await readPath(args.path);

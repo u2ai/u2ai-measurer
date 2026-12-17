@@ -22,8 +22,9 @@
 
 import path from 'node:path';
 import { mkdir, readdir, rm, stat } from 'node:fs/promises';
-import { rasterCrop, rasterInfo } from '../image/sharp.js';
+import { rasterCrop, rasterInfo, rasterRgba } from '../image/sharp.js';
 import { clampRect, sameFragment } from '../image/crop.js';
+import { smartFragmentBox } from '../image/smartcrop.js';
 import { alignBox, alignmentNote, alignmentOptions } from '../image/align.js';
 import { CROP_PLAN_SCHEMA, schemaProblemsText } from '../agent/schemas.js';
 import { attachReference, attachmentBlock, pictureBlock, splitReferences } from './references.js';
@@ -120,6 +121,12 @@ export async function runCropStage({
 
     const crops = [];
     const alignment = alignmentOptions(config, 'crop');
+    const smartMode = config?.stages?.crop?.smart !== false;
+    const smartPad = Number.isFinite(Number(config?.stages?.crop?.smartPad))
+        ? Math.max(0, Number(config.stages.crop.smartPad))
+        : 2;
+    // The decoded frames of the pictures, once per source: the smart analysis reads pixels.
+    const frames = new Map();
     // The rectangles that are already cut, per picture.
     //
     // Two zones of the same picture that name the same object are the same fragment: the model
@@ -152,10 +159,43 @@ export async function runCropStage({
             continue;
         }
         const clamped = clampRect(box, info);
+        // **The smart crop: the box of the fragment keeps the object whole.** A zone that the
+        // segmenter named may be a few pixels off, and a straight cut of the zone cuts the
+        // edge of the main object. The smart analysis looks at the pixels and picks the box
+        // of the wanted shape that keeps the focus (the object) inside it.
+        let chosen = clamped;
+        if (smartMode) {
+            try {
+                if (!frames.has(file)) frames.set(file, await decodeFrameOf(file, config));
+                const frame = frames.get(file);
+                if (frame) {
+                    const subject = item.subject ? clampRect(item.subject, info) : null;
+                    // The aspect of a fragment: the named one, or the shape of the zone.
+                    const aspect = item.aspect ?? (clamped.width / Math.max(1, clamped.height));
+                    const smart = smartFragmentBox({ frame, box: clamped, subject, aspect, pad: smartPad });
+                    if (smart.smart && !(smart.width === clamped.width && smart.height === clamped.height
+                        && smart.x === clamped.x && smart.y === clamped.y)) {
+                        const grown = {
+                            x: Math.min(clamped.x, smart.x),
+                            y: Math.min(clamped.y, smart.y),
+                            width: Math.max(clamped.x + clamped.width, smart.x + smart.width) - Math.min(clamped.x, smart.x),
+                            height: Math.max(clamped.y + clamped.height, smart.y + smart.height) - Math.min(clamped.y, smart.y),
+                        };
+                        // A fragment that is already right stays as it was; a fragment whose
+                        // object does not fit the zone is corrected toward the object.
+                        if (grown.width * grown.height <= clamped.width * clamped.height * 1.5) {
+                            chosen = clampRect(grown, info);
+                        }
+                    }
+                }
+            } catch {
+                // The smart pass is a help: a picture the decoder cannot read is cut as before.
+            }
+        }
         // The alignment is applied to the box of the fragment when the stage is on; the box
         // is clamped to the frame a second time after the edges moved.
-        const aligned = alignment ? alignBox(clamped, { ...alignment, canvas: info }) : null;
-        const rect = aligned?.changed ? clampRect(aligned.box, info) : clamped;
+        const aligned = alignment ? alignBox(chosen, { ...alignment, canvas: info }) : null;
+        const rect = aligned?.changed ? clampRect(aligned.box, info) : chosen;
         const taken = cutRects.get(file) ?? [];
         const twin = taken.find((other) => sameFragment(other, rect));
         if (twin) {
@@ -214,8 +254,22 @@ export async function runCropStage({
 }
 
 /**
+ * The decoded frame of a picture for the smart pass, or null when it cannot be read.
+ * @param {string} file absolute path
+ * @param {object|null} config
+ * @returns {Promise<{ width: number, height: number, data: Buffer }|null>}
+ * @ai.hint io
+ */
+async function decodeFrameOf(file, config) {
+    try {
+        return await rasterRgba(file);
+    } catch {
+        return null;
+    }
+}
+
+/**
  * Clear the folder of the fragments before the run cuts new ones.
- *
  * Only the files are removed: a folder of the run that holds something else is left alone.
  * @param {string} dir the folder of the fragments
  * @param {string[]} warnings the warnings of the stage

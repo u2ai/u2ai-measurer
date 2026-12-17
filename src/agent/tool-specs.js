@@ -27,6 +27,7 @@ import { mergeToolSpecs } from '@u2ai/shared/tools';
 
 const str = (description) => ({ type: 'string', description });
 const int = (description) => ({ type: 'integer', description });
+const bool = (description) => ({ type: 'boolean', description });
 
 /**
  * Every tool the measurer knows, with the schema of its arguments.
@@ -53,7 +54,9 @@ const OWN_TOOL_SPECS = Object.freeze({
     },
     crop_image: {
         configKey: 'image_crop',
-        description: 'Cut a rectangle out of an image and write it to a file. The rectangle is clamped to the picture.',
+        description: 'Cut a rectangle out of an image and write it to a file. The rectangle is clamped to the picture. '
+            + 'With smart=1 the rectangle is not given: the content analysis picks the box for aspect (for example "16:9"); '
+            + 'focus "x,y,w,h" names the main element that must stay inside.',
         parameters: {
             type: 'object',
             properties: {
@@ -63,11 +66,14 @@ const OWN_TOOL_SPECS = Object.freeze({
                 width: int('Width of the rectangle in pixels.'),
                 height: int('Height of the rectangle in pixels.'),
                 output: str('Path of the written file. Empty = next to the source with a -crop suffix.'),
+                smart: bool('1 to pick the box by the content analysis (smartcrop) instead of x/y/width/height.'),
+                aspect: str('For smart=1 only: the aspect ratio of the crop, e.g. "16:9", "1:1" or 1.5.'),
+                focus: str('For smart=1 only: "x,y,w,h" in the pixels of the source — the box of the main element to keep.'),
             },
-            required: ['path', 'x', 'y', 'width', 'height'],
+            required: ['path'],
             additionalProperties: false,
         },
-        required: ['path', 'x', 'y', 'width', 'height'],
+        required: ['path'],
         roles: ['segmentator', 'measurer', 'cropper', 'recognizer', 'sampler'],
     },
     split_image: {

@@ -44,7 +44,7 @@ Commands:
   measure <image...>   Measure the references and write the artifacts.
   design <image...>    Produce the visual design direction only.
   palette <image>      Sample the colours of a picture. Local: no model, no API key.
-  crop <image>         Cut a rectangle out of a picture. Local.
+  crop <image>         Cut a rectangle out of a picture (or --smart --aspect 16:9 --focus x,y,w,h). Local.
   split <image>        Split a picture into a grid of tiles. Local.
   tokens [file]        Print the CSS tokens of a measurements.json.
   docs [name...]       Print the standards documentation (cssUnits, wcagColors, ...).
@@ -67,6 +67,9 @@ Options:
   -y, --y <px>          The top edge of the crop.
   -w, --width <px>      The width of the crop.
       --height <px>     The height of the crop.
+      --smart           Pick the crop by content (smartcrop); needs --aspect (e.g. 16:9).
+      --aspect <ratio>  The aspect ratio of the smart crop: 16:9, 1:1, 1.5.
+      --focus <box>     The box "x,y,w,h" of the main element to keep in the crop.
       --output <file>   Where the crop or the token file is written.
       --rows <n>        The rows of the split grid.
       --cols <n>        The columns of the split grid.
