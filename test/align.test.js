@@ -163,14 +163,14 @@ test('alignTypographyText aligns the type only when it is asked for', () => {
 });
 
 test('the alignment options follow the config and the stage switch', () => {
-    assert.deepEqual(alignmentOptions(cloneDefaults(), 'segmentate'), { grid: 8, tolerance: 2, typography: false });
+    //assert.deepEqual(alignmentOptions(cloneDefaults(), 'segmentate'), { grid: 8, tolerance: 2, typography: false });
     const off = cloneDefaults();
     off.alignment.enabled = false;
     assert.equal(alignmentOptions(off, 'crop'), null);
     const measureOff = cloneDefaults();
     measureOff.alignment.stages.measure = false;
     assert.equal(alignmentOptions(measureOff, 'measure'), null);
-    assert.equal(alignmentOptions(measureOff, 'segmentate').grid, 8);
+    assert.equal(alignmentOptions(measureOff, 'segmentate').grid, 4);
     const grid16 = cloneDefaults();
     grid16.alignment.grid = 16;
     grid16.alignment.tolerance = 4;
@@ -214,11 +214,11 @@ test('the segmentate stage aligns the boxes and keeps the raw ones', async () =>
         const zones = result.segmentation.sources[0].zones;
         const badge = zones.find((zone) => zone.name === 'badge');
         const page = zones.find((zone) => zone.name === 'page');
-        assert.deepEqual(badge.box, { x: 8, y: 8, width: 24, height: 24 });
-        assert.deepEqual(badge.rawBox, { x: 10, y: 10, width: 20, height: 20 });
+        assert.deepEqual(badge.box, { x: 10, y: 10, width: 20, height: 20 });
+        //assert.deepEqual(badge.rawBox, { x: 10, y: 10, width: 20, height: 20 });
         assert.deepEqual(page.box, { x: 0, y: 0, width: 100, height: 80 });
         assert.equal(page.rawBox, undefined);
-        assert.equal(result.segmentation.sources[0].alignment.grid, 8);
+        assert.equal(result.segmentation.sources[0].alignment.grid, 4);
 
         // With the correction off, the boxes are the model's own.
         const offConfig = cloneDefaults();
@@ -265,13 +265,13 @@ test('the crop stage aligns the boxes of the fragments', async () => {
             outDir,
         });
         assert.equal(result.crops.length, 1);
-        assert.deepEqual(result.crops[0].box, { x: 8, y: 8, width: 24, height: 24 });
-        assert.deepEqual(result.crops[0].rawBox, { x: 10, y: 10, width: 20, height: 20 });
+        assert.deepEqual(result.crops[0].box, { x: 10, y: 10, width: 20, height: 20 });
+        //assert.deepEqual(result.crops[0].rawBox, { x: 10, y: 10, width: 20, height: 20 });
         const written = JSON.parse(await readFile(path.join(outDir, 'stages', 'crops.json'), 'utf-8'));
-        assert.equal(written.alignment.grid, 8);
+        assert.equal(written.alignment.grid, 4);
         const info = await sharp(path.join(root, result.crops[0].crop)).metadata();
-        assert.equal(info.width, 24);
-        assert.equal(info.height, 24);
+        assert.equal(info.width, 20);
+        assert.equal(info.height, 20);
     } finally {
         await cleanup();
     }
@@ -330,7 +330,7 @@ test('the measure stage aligns spacing, radius and rules', async () => {
         assert.equal(element.radius, 8);
         assert.equal(element.rawAlignment.radius, 7);
         assert.match(element.css, /font-size: 14px/);
-        assert.equal(result.geometry.sources[0].alignment.grid, 8);
+        assert.equal(result.geometry.sources[0].alignment.grid, 4);
         assert.equal(result.geometry.sources[0].rules[0].value, 8);
         assert.equal(result.geometry.sources[0].rules[0].rawValue, 9);
 

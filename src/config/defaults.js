@@ -226,9 +226,9 @@ export const defaults = {
   alignment: {
     enabled: true,
     /** The step of the grid in source pixels: 4, 8, 16, ... */
-    grid: 8,
+    grid: 4,
     /** How far a value may be from a grid line and still be snapped; null = hard snap. */
-    tolerance: 2,
+    tolerance: 1,
     /** Whether the typography numbers are aligned too. Off by default. */
     typography: false,
     stages: { segmentate: true, crop: true, measure: true, recognize: true },
