@@ -46,8 +46,8 @@ Rules:
 - The rules hold the measures that repeat: the same padding on many cards is one rule, not
   many numbers.
 - The inner and the outer spacing and the radius lie on the pixel grid of the layout
-  (8px by default): write the measured number, and the harness snaps a value within the
-  tolerance of the grid. Do not round a value yourself.
+  (4px by default): write the measured number, and the harness snaps a value within the
+  tolerance of the grid (start edges down, sizes up). Do not round a value yourself.
 - Say in the assumptions what you inferred, and in the notes what needs a closer look.
 
 Return one JSON geometry with every schema-required field. Reply in JSON only.

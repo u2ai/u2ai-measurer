@@ -34,7 +34,7 @@ Rules:
 - Never propose a fragment that is only a scaled copy of the whole picture.
 - Give every box in the coordinates of the picture you were given, in source pixels. The box of a
   fragment is tight: it does not swallow the neighbours it only touches. Place the edges on the
-  pixel grid of the layout (8px by default) when the picture shows them on it.
+  pixel grid of the layout (4px by default) when the picture shows them on it.
 - Name every fragment so that the file name is readable: short, lowercase, no spaces.
 - Say what each fragment is and which role should reuse it (artwork reference, icon source,
   background layer, card part, control part).

@@ -169,7 +169,7 @@ The first positional is the command when it names one, so `ai-measure screen.png
 | `-x, --y, --width, --height` | The rectangle of the crop. |
 | `--output <file>` | Where the crop or the token file is written. |
 | `--rows, --cols` | The grid of the split. |
-| `--grid <px\|off>` | Snap boxes and spacing to a pixel grid (default 8px; `off` turns the correction off). |
+| `--grid <px\|off>` | Snap boxes and spacing to a pixel grid (default 4px, tolerance 1px; `off` turns the correction off). |
 | `--out-dir <dir>` | Where the tiles are written. |
 | `--dry-run` | Print the plan and stop. |
 | `--verbose` | Print more. |
@@ -444,7 +444,8 @@ plan is a fact the reader needs — it is told as a warning, not as a silence.
   the gap, the radius, the borders.
 - The grid alignment correction (unless `alignment.enabled: false`): the edges of a zone and of
   a fragment, the spacing numbers, the radius and the px rules that sit within `alignment.tolerance`
-  of a line of the `alignment.grid` grid (8px by default, 2px tolerance) are snapped onto it.
+  of a line of the `alignment.grid` grid (4px by default, 1px tolerance) are snapped onto it.
+  Box edges are rounded outwards: `x`/`y` use `floor`, `width`/`height` use `ceil`.
   The raw values stay in `rawBox`, `rawAlignment` and `rawValue`; typography is untouched unless
   `alignment.typography: true`. The sheet, `DESIGN.md` and `report.md` name the grid of the run.
   `--grid 16` or `--grid off` overrides the config for one run.
@@ -679,8 +680,8 @@ The starter file:
   },
   "alignment": {
     "enabled": true,
-    "grid": 8,
-    "tolerance": 2,
+    "grid": 4,
+    "tolerance": 1,
     "typography": false
   },
   "stages": {
@@ -709,8 +710,8 @@ The knobs a user edits most often:
 | `agent.design` | `off` \| `auto` \| `always` — when the design stage runs on its own. A stage named on the command line runs anyway. |
 | `agent.designerMaxTurns` | The tool turns the designer may spend. |
 | `alignment.enabled` | `false` switches the grid alignment correction off for every stage. |
-| `alignment.grid` | The step of the grid in source pixels: `4`, `8`, `16`, ... (default `8`). |
-| `alignment.tolerance` | How far a value may be from a grid line and still be snapped; `null` = hard snap (default `2`). |
+| `alignment.grid` | The step of the grid in source pixels: `4`, `8`, `16`, ... (default `4`). |
+| `alignment.tolerance` | How far a value may be from a grid line and still be snapped; `null` = hard snap (default `1`). |
 | `alignment.typography` | `true` also aligns font size and line height (type is off by default: 14px and 4px radius are real values). |
 | `alignment.stages` | Per-stage switches: `segmentate`, `crop`, `measure`, `recognize` (all `true` by default). |
 | `output.dir` | Where the artifacts go. |

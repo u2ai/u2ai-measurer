@@ -64,6 +64,11 @@ test('a rectangle is clamped to the picture', () => {
     assert.equal(box.height, 10);
 });
 
+test('a fractional rectangle is clamped with the outward rule', () => {
+    const box = clampRect({ x: 10.7, y: 5.2, width: 20.1, height: 30.9 }, { width: 100, height: 50 });
+    assert.deepEqual(box, { x: 10, y: 5, width: 21, height: 31 });
+});
+
 test('a rectangle with a negative edge is moved into the picture', () => {
     const box = clampRect({ x: -10, y: -5, width: 40, height: 20 }, { width: 100, height: 50 });
     assert.equal(box.x, 0);

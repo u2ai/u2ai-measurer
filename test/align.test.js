@@ -81,6 +81,21 @@ test('alignBox snaps the edges, not the width and the height separately', () => 
     assert.equal(result.box.height % 8, 0);
 });
 
+test('alignBox rounds the start edges down and the end edges and sizes up', () => {
+    const fractional = alignBox({ x: 10.4, y: 11.6, width: 20.2, height: 8.1 },
+        { grid: 8, tolerance: 0, canvas: { width: 100, height: 80 } });
+    assert.deepEqual(fractional.box, { x: 10, y: 11, width: 21, height: 9 });
+    assert.deepEqual(fractional.raw, { x: 10.4, y: 11.6, width: 20.2, height: 8.1 });
+    // A snapped grid edge keeps the whole-pixel outward bound on both sides.
+    assert.deepEqual(alignBox({ x: 12.2, y: 10.2, width: 31.1, height: 23.1 },
+        { grid: 8, tolerance: 2, canvas: { width: 100, height: 80 } }).box,
+        { x: 12, y: 10, width: 32, height: 22 });
+    // The canvas size is a ceil bound too.
+    assert.deepEqual(alignBox({ x: 0, y: 0, width: 10, height: 10 },
+        { grid: 8, tolerance: 0, canvas: { width: 99.5, height: 80.2 } }).box,
+        { x: 0, y: 0, width: 10, height: 10 });
+});
+
 test('alignBox keeps a value that is far from the grid and the background of the canvas', () => {
     // Every edge sits 3px or more from a line of the 8px grid.
     const free = alignBox({ x: 11, y: 11, width: 32, height: 24 }, { grid: 8, tolerance: 2, canvas: { width: 100, height: 80 } });

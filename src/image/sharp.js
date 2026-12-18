@@ -65,7 +65,7 @@ export async function rasterRgba(abs, { maxSide = null } = {}) {
 export async function rasterCrop({ input, output, x = 0, y = 0, width, height }) {
     await mkdir(path.dirname(output), { recursive: true });
     const pipeline = sharp(input, { failOn: 'none' })
-        .extract({ left: Math.max(0, Math.trunc(x)), top: Math.max(0, Math.trunc(y)), width: Math.trunc(width), height: Math.trunc(height) });
+        .extract({ left: Math.max(0, Math.floor(x)), top: Math.max(0, Math.floor(y)), width: Math.max(1, Math.ceil(width)), height: Math.max(1, Math.ceil(height)) });
     const info = await pipeline.png().toFile(output);
     return { width: info.width, height: info.height, bytes: info.size };
 }
@@ -84,8 +84,8 @@ export function splitGrid({ width, height, rows = 1, cols = 1 }) {
         for (let col = 0; col < colCount; col++) {
             const x = Math.floor((width * col) / colCount);
             const y = Math.floor((height * row) / rowCount);
-            const right = Math.floor((width * (col + 1)) / colCount);
-            const bottom = Math.floor((height * (row + 1)) / rowCount);
+            const right = Math.ceil((width * (col + 1)) / colCount);
+            const bottom = Math.ceil((height * (row + 1)) / rowCount);
             tiles.push({ x, y, width: Math.max(1, right - x), height: Math.max(1, bottom - y), row, col });
         }
     }

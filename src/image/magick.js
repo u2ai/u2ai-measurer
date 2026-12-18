@@ -79,7 +79,7 @@ export async function magickIdentify({ exe, input, cwd = process.cwd() }) {
  * @ai.hint io
  */
 export async function magickCrop({ exe, input, output, x = 0, y = 0, width, height, cwd = process.cwd() }) {
-    const geometry = `${Math.trunc(width)}x${Math.trunc(height)}+${Math.trunc(x)}+${Math.trunc(y)}`;
+    const geometry = `${Math.ceil(width)}x${Math.ceil(height)}+${Math.floor(x)}+${Math.floor(y)}`;
     const args = exe.endsWith('convert') || exe.endsWith('convert.exe')
         ? [input, '-crop', geometry, '+repage', output]
         : [input, '-crop', geometry, '+repage', output];

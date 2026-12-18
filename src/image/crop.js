@@ -46,8 +46,10 @@ export function normalizeBox(args) {
 /**
  * Clamp a rectangle to the frame of a picture.
  *
- * A rectangle that starts outside the frame is moved inside it; a rectangle
- * that is wider than the frame is cut down to the frame.
+ * Start edges are rounded down to whole pixels and sizes are rounded up, so a
+ * fractional box never loses the pixels it crosses. A rectangle that starts
+ * outside the frame is moved inside it; a rectangle that is wider than the frame
+ * is cut down to the frame.
  * @param {object} args the box: { x, y, width, height }
  * @param {{ width: number, height: number }} info the size of the frame
  * @returns {{ x: number, y: number, width: number, height: number }}
@@ -55,12 +57,12 @@ export function normalizeBox(args) {
  */
 export function clampRect(args, info) {
     const box = normalizeBox(args);
-    const frameWidth = Math.max(1, Math.trunc(info?.width ?? 0));
-    const frameHeight = Math.max(1, Math.trunc(info?.height ?? 0));
-    const left = Math.max(0, Math.min(Math.trunc(box.x ?? 0), frameWidth - 1));
-    const top = Math.max(0, Math.min(Math.trunc(box.y ?? 0), frameHeight - 1));
-    const width = Math.max(1, Math.min(Math.trunc(box.width ?? 0), frameWidth - left));
-    const height = Math.max(1, Math.min(Math.trunc(box.height ?? 0), frameHeight - top));
+    const frameWidth = Math.max(1, Math.ceil(info?.width ?? 0));
+    const frameHeight = Math.max(1, Math.ceil(info?.height ?? 0));
+    const left = Math.max(0, Math.min(Math.floor(box.x ?? 0), frameWidth - 1));
+    const top = Math.max(0, Math.min(Math.floor(box.y ?? 0), frameHeight - 1));
+    const width = Math.max(1, Math.min(Math.ceil(box.width ?? 0), frameWidth - left));
+    const height = Math.max(1, Math.min(Math.ceil(box.height ?? 0), frameHeight - top));
     return { x: left, y: top, width, height };
 }
 
@@ -72,10 +74,10 @@ export function clampRect(args, info) {
  */
 export function boxKey(box) {
     return [
-        Math.round(Number(box?.x ?? 0)),
-        Math.round(Number(box?.y ?? 0)),
-        Math.round(Number(box?.width ?? 0)),
-        Math.round(Number(box?.height ?? 0)),
+        Math.floor(Number(box?.x ?? 0)),
+        Math.floor(Number(box?.y ?? 0)),
+        Math.ceil(Number(box?.width ?? 0)),
+        Math.ceil(Number(box?.height ?? 0)),
     ].join(':');
 }
 
@@ -98,8 +100,8 @@ export function sameBox(a, b) {
  */
 export function boxCenter(box) {
     return {
-        x: Math.round(Number(box?.x ?? 0) + Number(box?.width ?? 0) / 2),
-        y: Math.round(Number(box?.y ?? 0) + Number(box?.height ?? 0) / 2),
+        x: Math.floor(Number(box?.x ?? 0) + Number(box?.width ?? 0) / 2),
+        y: Math.floor(Number(box?.y ?? 0) + Number(box?.height ?? 0) / 2),
     };
 }
 

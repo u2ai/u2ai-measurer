@@ -5,9 +5,10 @@
  *
  * Designers work on a grid (4, 8 or 16 px), and a vision model names the edges of a zone a
  * pixel or two off the grid. The correction is deterministic: a value within the tolerance of
- * a grid line is moved onto the line, a value further away stays as it was measured. The
- * original values are kept next to the corrected ones so a reader can tell a measurement from
- * a correction.
+ * a grid line is moved onto the line, a value further away stays as it was measured. Boxes are
+ * rounded outwards: the start edges (`x`, `y`, `left`, `top`) go down to whole pixels, the
+ * end edges (`right`, `bottom`) and the sizes (`width`, `height`) go up. The original values
+ * are kept next to the corrected ones so a reader can tell a measurement from a correction.
  *
  * The rules are pure and shared by the stages:
  *   - `segmentate` aligns the boxes of the zones;
@@ -25,8 +26,8 @@
 /** The default knobs of the alignment correction. */
 export const ALIGNMENT_DEFAULTS = Object.freeze({
     enabled: true,
-    grid: 8,
-    tolerance: 2,
+    grid: 4,
+    tolerance: 1,
     typography: false,
     stages: Object.freeze({ segmentate: true, crop: true, measure: true, recognize: true }),
 });
@@ -78,13 +79,13 @@ export function alignmentNote(alignment) {
  * Snap one number to the nearest grid line when it is within the tolerance.
  *
  * @param {number} value the measured value
- * @param {number} [grid=8] the step of the grid
- * @param {number|null} [tolerance=2] the distance a value may be from a line; null = hard snap
+ * @param {number} [grid=4] the step of the grid
+ * @param {number|null} [tolerance=1] the distance a value may be from a line; null = hard snap
  * @returns {number} the snapped value, or the value itself when it is off the grid
  * @exports
  * @ai.hint pure
  */
-export function snapValue(value, grid = 8, tolerance = 2) {
+export function snapValue(value, grid = 4, tolerance = 1) {
     const number = Number(value);
     if (!Number.isFinite(number)) return value;
     const step = Number(grid);
@@ -99,8 +100,10 @@ export function snapValue(value, grid = 8, tolerance = 2) {
 /**
  * Align a box to the grid by its edges: the width and the height then follow the edges.
  *
- * A box that fills the whole canvas is a background and is never moved. Every other box is
- * kept at least one pixel wide and one pixel high, and is clamped to the canvas.
+ * The edges are rounded outwards to whole pixels: `x` and `y` go down with `Math.floor`, the
+ * right and bottom edges go up with `Math.ceil`, so the width and the height never shrink below
+ * the measured box. A box that fills the whole canvas is a background and is never moved. Every
+ * other box is kept at least one pixel wide and one pixel high, and is clamped to the canvas.
  *
  * @param {{ x: number, y: number, width: number, height: number }} box
  * @param {{ grid?: number, tolerance?: number|null, canvas?: { width: number, height: number }|null }} [options]
@@ -119,28 +122,28 @@ export function alignBox(box, options = {}) {
     const tolerance = options.tolerance === undefined ? ALIGNMENT_DEFAULTS.tolerance : options.tolerance;
     const raw = { x, y, width, height };
     const canvas = options.canvas ?? null;
-    const frameW = Number.isFinite(Number(canvas?.width)) ? Math.max(1, Math.trunc(Number(canvas.width))) : null;
-    const frameH = Number.isFinite(Number(canvas?.height)) ? Math.max(1, Math.trunc(Number(canvas.height))) : null;
+    const frameW = Number.isFinite(Number(canvas?.width)) ? Math.max(1, Math.ceil(Number(canvas.width))) : null;
+    const frameH = Number.isFinite(Number(canvas?.height)) ? Math.max(1, Math.ceil(Number(canvas.height))) : null;
 
     // A box that covers the whole frame is the background: there is nothing to align.
     if (frameW && frameH && x <= 0 && y <= 0 && x + width >= frameW && y + height >= frameH) {
         return { box: raw, raw, changed: false };
     }
 
-    let left = snapValue(x, grid, tolerance);
-    let top = snapValue(y, grid, tolerance);
-    let right = snapValue(x + width, grid, tolerance);
-    let bottom = snapValue(y + height, grid, tolerance);
+    let left = Math.floor(snapValue(x, grid, tolerance));
+    let top = Math.floor(snapValue(y, grid, tolerance));
+    let right = Math.ceil(snapValue(x + width, grid, tolerance));
+    let bottom = Math.ceil(snapValue(y + height, grid, tolerance));
 
     // A narrow box may collapse when both edges land on the same grid line: keep its size.
     if (right - left < 1) {
         const keep = Math.max(1, Math.ceil(width));
-        const grown = left + snapValue(keep, grid, tolerance);
+        const grown = left + Math.ceil(snapValue(keep, grid, tolerance));
         right = grown - left >= 1 ? grown : left + keep;
     }
     if (bottom - top < 1) {
         const keep = Math.max(1, Math.ceil(height));
-        const grown = top + snapValue(keep, grid, tolerance);
+        const grown = top + Math.ceil(snapValue(keep, grid, tolerance));
         bottom = grown - top >= 1 ? grown : top + keep;
     }
 

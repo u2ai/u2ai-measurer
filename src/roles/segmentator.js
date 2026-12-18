@@ -42,8 +42,9 @@ Rules:
 - Set hasText when the zone holds visible text. The recognizer reads it later.
 - When the picture holds several screens, give each one a zone and say so in the notes.
 - Never invent a zone you cannot see. A missing zone is better than a wrong box.
-- Put the box of the zone on the pixel grid of the layout (8px by default) when the picture
-  shows the edges on it; the harness snaps an edge that is within the tolerance of the grid.
+- Put the box of the zone on the pixel grid of the layout (4px by default) when the picture
+  shows the edges on it; the harness snaps an edge that is within the tolerance of the grid and
+  rounds x/y down, width/height up.
 
 Return one JSON segmentation with every schema-required field. Reply in JSON only.
 

@@ -137,8 +137,8 @@ export function contrastRatio(a, b) {
  */
 export function pixelAt(frame, x, y, alphaThreshold = 128) {
     if (!frame?.data || !frame.width || !frame.height) return null;
-    const px = Math.round(x);
-    const py = Math.round(y);
+    const px = Math.floor(x);
+    const py = Math.floor(y);
     if (px < 0 || py < 0 || px >= frame.width || py >= frame.height) return null;
     const i = (py * frame.width + px) * 4;
     const a = frame.data[i + 3];
@@ -159,10 +159,10 @@ export function pixelAt(frame, x, y, alphaThreshold = 128) {
 function sampleBox(frame, box, { alphaThreshold = 128, maxSamples = 4096 } = {}) {
     const { width: frameW, height: frameH, data } = frame || {};
     if (!data || !frameW || !frameH) return { colors: [], visited: 0, transparent: 0 };
-    const x0 = Math.max(0, Math.round(box?.x ?? 0));
-    const y0 = Math.max(0, Math.round(box?.y ?? 0));
-    const x1 = Math.min(frameW, Math.round((box?.x ?? 0) + (box?.width ?? frameW)));
-    const y1 = Math.min(frameH, Math.round((box?.y ?? 0) + (box?.height ?? frameH)));
+    const x0 = Math.max(0, Math.floor(box?.x ?? 0));
+    const y0 = Math.max(0, Math.floor(box?.y ?? 0));
+    const x1 = Math.min(frameW, Math.ceil((box?.x ?? 0) + (box?.width ?? frameW)));
+    const y1 = Math.min(frameH, Math.ceil((box?.y ?? 0) + (box?.height ?? frameH)));
     const w = x1 - x0;
     const h = y1 - y0;
     if (w <= 0 || h <= 0) return { colors: [], visited: 0, transparent: 0 };
@@ -288,7 +288,7 @@ export async function sampleColors({ abs, box = null, k = 5, alphaThreshold = 12
         const rgb = pixelAt(frame, p?.x, p?.y, alphaThreshold);
         return {
             label: String(p?.label ?? '').trim() || `point-${p?.x},${p?.y}`,
-            at: { x: Math.round(p?.x ?? 0), y: Math.round(p?.y ?? 0) },
+            at: { x: Math.floor(p?.x ?? 0), y: Math.floor(p?.y ?? 0) },
             color: rgb ? describeColor(rgb, null, Number((rgb.a / 255).toFixed(3))) : null,
         };
     }) : [];
@@ -330,10 +330,10 @@ export function paletteOf(frame, { box = null, k = 5, alphaThreshold = 128, maxS
 function borderPixels(frame, box, { alphaThreshold = 128, maxSamples = 1024 } = {}) {
     const { width: frameW, height: frameH, data } = frame || {};
     if (!data || !frameW || !frameH) return [];
-    const x0 = Math.max(0, Math.round(box.x));
-    const y0 = Math.max(0, Math.round(box.y));
-    const x1 = Math.min(frameW, Math.round(box.x + box.width));
-    const y1 = Math.min(frameH, Math.round(box.y + box.height));
+    const x0 = Math.max(0, Math.floor(box.x));
+    const y0 = Math.max(0, Math.floor(box.y));
+    const x1 = Math.min(frameW, Math.ceil(box.x + box.width));
+    const y1 = Math.min(frameH, Math.ceil(box.y + box.height));
     const w = x1 - x0;
     const h = y1 - y0;
     if (w <= 0 || h <= 0) return [];

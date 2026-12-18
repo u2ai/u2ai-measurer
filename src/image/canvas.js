@@ -61,10 +61,10 @@ export async function annotateImage({ input, output, items = [], color = '#ff3b3
     for (const item of items) {
         const box = item?.box;
         if (!box) continue;
-        const x = Math.round(Number(box.x ?? 0));
-        const y = Math.round(Number(box.y ?? 0));
-        const width = Math.round(Number(box.width ?? 0));
-        const height = Math.round(Number(box.height ?? 0));
+        const x = Math.floor(Number(box.x ?? 0));
+        const y = Math.floor(Number(box.y ?? 0));
+        const width = Math.ceil(Number(box.width ?? 0));
+        const height = Math.ceil(Number(box.height ?? 0));
         if (!(width > 0 && height > 0)) continue;
         context.strokeRect(x, y, width, height);
         const label = String(item.label ?? '').trim();

@@ -180,15 +180,17 @@ export function cropRelPath({ root, outDir = null, crop = '' }) {
  */
 export function scaleBox(box, scale) {
     const factor = Number.isFinite(scale) && scale > 0 ? scale : 1;
-    const num = (value) => {
+    const round = (value, up) => {
         const parsed = Number(value);
-        return Number.isFinite(parsed) ? Math.round(parsed * factor) : null;
+        if (!Number.isFinite(parsed)) return null;
+        const scaled = parsed * factor;
+        return up ? Math.ceil(scaled) : Math.floor(scaled);
     };
     const out = {
-        x: num(box?.x),
-        y: num(box?.y),
-        width: num(box?.width),
-        height: num(box?.height),
+        x: round(box?.x, false),
+        y: round(box?.y, false),
+        width: round(box?.width, true),
+        height: round(box?.height, true),
     };
     return Object.values(out).every((value) => value !== null) ? out : null;
 }

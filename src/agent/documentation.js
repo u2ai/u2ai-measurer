@@ -51,7 +51,9 @@ Rules for a measurement sheet:
 
 Layout grid: designers place boxes and the spacing on a pixel grid (4, 8 or 16 px). An edge
 that is a pixel or two off the grid is a measurement error, not a design choice; the harness
-snaps such a value to the grid and keeps the raw number next to the corrected one.`,
+snaps such a value to the grid and keeps the raw number next to the corrected one. Boxes
+are rounded outwards: \`x\`/\`y\`/\`left\`/\`top\` use floor and \`width\`/\`height\`/\`right\`/\`bottom\`
+use ceil.`,
 
     cssColors: `# CSS colours
 
