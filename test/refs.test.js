@@ -70,7 +70,7 @@ test('the ladder of the family joins the chain of the fallback', () => {
     const config = configFor();
     assert.deepEqual(
         fallbackChain(config, 'openai/gpt-6.1-terra'),
-        ['openai/gpt-6.1-terra', 'openai/gpt-6.2-sol', 'moonshotai/kimi-k3.1-pro'],
+        ['openai/gpt-6.1-terra', 'openai/gpt-6.2-sol', 'moonshotai/kimi-k3.2-flash', 'minimax/minimax-m3.1-flash'],
     );
 });
 

@@ -13,9 +13,9 @@ import { ENUMS } from './constants.js';
 export const defaults = {
   // --- API -----------------------------------------------------------------
   /** Text model for the role agents. */
-  model: 'openai/gpt-6.1-terra',
+  model: 'moonshotai/kimi-k3.2-flash',
   /** Endpoint of the text API; backends[] below can override it. */
-  baseURL: 'https://routerai.ru/api/v1',
+  baseURL: 'https://epicai.ru/v1',
   apiKey: null,
   organization: null,
   project: null,
@@ -66,7 +66,7 @@ export const defaults = {
    */
   modelFamilies: {
     gpt: ['openai/gpt-6.1-terra', 'openai/gpt-6.2-sol', 'openai/gpt-6.3-astra'],
-    gemini: ['google/gemini-4-hydrogen', 'google/gemini-4-neon'],
+    gemini: ['google/gemini-helium', 'google/gemini-4-neon'],
     claude: ['anthropic/claude-haiku-5.5', 'anthropic/claude-sonnet-5.5'],
   },
   /**
@@ -101,6 +101,7 @@ export const defaults = {
    * is not set).
    */
   backends: [
+    { baseURL: 'https://epicai.ru/v1', env: 'EPICAI_API_KEY' },
     { baseURL: 'https://routerai.ru/api/v1', env: 'ROUTERAI_API_KEY' },
     { baseURL: 'https://api.proxyapi.ru/v1', env: 'PROXYAPI_API_KEY' },
     { baseURL: 'https://sprutdock.ru/v1', env: 'SPRUTDOCK_API_KEY' },
@@ -117,13 +118,22 @@ export const defaults = {
   fallback: {
     enabled: true,
     models: {
-      'google/gemini-4-hydrogen': [
-        'moonshotai/kimi-k3.1-pro',
+      'google/gemini-helium': [
+        'moonshotai/kimi-k3.2-flash',
+        'minimax/minimax-m3.1-flash', 
         'openai/gpt-6.1-terra',
         'anthropic/claude-sonnet-5.5',
       ],
-      'moonshotai/kimi-k3.1-pro': ['openai/gpt-6.1-terra', 'anthropic/claude-sonnet-5.5'],
-      '*': ['moonshotai/kimi-k3.1-pro', 'openai/gpt-6.1-terra'],
+      'google/gemini-4-hydrogen': [
+        'google/gemini-helium',
+        'moonshotai/kimi-k3.2-flash',
+        'minimax/minimax-m3.1-flash', 
+        'openai/gpt-6.1-terra',
+        'anthropic/claude-sonnet-5.5',
+      ],
+      'moonshotai/kimi-k3.1-pro': ['minimax/minimax-m4', 'moonshotai/kimi-k3.2-flash', 'openai/gpt-6.1-terra', 'anthropic/claude-sonnet-5.5'],
+      'moonshotai/kimi-k3.2-flash': ['minimax/minimax-m3.1-flash', 'openai/gpt-6.1-terra', 'anthropic/claude-sonnet-5.5'],
+      '*': ['moonshotai/kimi-k3.2-flash', 'minimax/minimax-m3.1-flash', 'openai/gpt-6.1-terra'],
     },
   },
 

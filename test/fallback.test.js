@@ -18,16 +18,17 @@ test('the chain of the house starts with the Kimi', () => {
         fallbackChain(defaults, 'google/gemini-4-hydrogen'),
         [
             'google/gemini-4-hydrogen',
-            'moonshotai/kimi-k3.1-pro',
+            'google/gemini-helium',
+            'moonshotai/kimi-k3.2-flash',
+            'minimax/minimax-m3.1-flash',
             'openai/gpt-6.1-terra',
-            'anthropic/claude-sonnet-5.5',
-            'google/gemini-4-neon',
+            'anthropic/claude-sonnet-5.5'
         ],
     );
     // Every other model falls back to the Kimi too.
     assert.deepEqual(
         fallbackChain(defaults, 'vendor/other'),
-        ['vendor/other', 'moonshotai/kimi-k3.1-pro', 'openai/gpt-6.1-terra'],
+        ['vendor/other', 'moonshotai/kimi-k3.2-flash', 'minimax/minimax-m3.1-flash', 'openai/gpt-6.1-terra'],
     );
 });
 
