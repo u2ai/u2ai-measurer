@@ -11,6 +11,7 @@
  */
 
 import { ENUMS } from './constants.js';
+import { parseJson5 } from '@u2ai/shared/formats';
 
 /**
  * Parse one env value as a bounded integer.
@@ -26,14 +27,14 @@ function intInRange(raw, min, max) {
 }
 
 /**
- * Parse one env value as a JSON array of backend entries; invalid input is ignored.
+ * Parse one env value as a JSON5 array of backend entries; invalid input is ignored.
  * @param {string|undefined} raw
  * @returns {object[]|null}
  */
 function backendList(raw) {
   if (typeof raw !== 'string' || !raw.trim()) return null;
   try {
-    const parsed = JSON.parse(raw);
+    const parsed = parseJson5(raw);
     return Array.isArray(parsed) && parsed.length ? parsed : null;
   } catch {
     return null;

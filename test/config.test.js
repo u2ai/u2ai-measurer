@@ -10,7 +10,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { mkdtemp, mkdir, rm, writeFile, readFile } from 'node:fs/promises';
 
-import { loadConfig, ensureConfigFile, redactConfig } from '../src/config.js';
+import { loadConfig, ensureConfigFile, redactConfig, readConfigFile, writeConfigFile } from '../src/config.js';
 import { validateConfig } from '../src/config/validate.js';
 import { cloneDefaults, defaultConfigText } from '../src/config/defaults.js';
 import { fromEnv } from '../src/config/env.js';
@@ -57,6 +57,37 @@ test('the home config file overrides the defaults', async () => {
         assert.equal(config.agent.design, 'always');
         // The values the file does not mention stay on the defaults.
         assert.equal(config.stages.measure.enabled, true);
+    } finally {
+        await cleanup();
+    }
+});
+
+test('a config file is read as lossless JSON5 and written back without losing numbers', async () => {
+    const { home, env, cleanup } = await tempHome();
+    try {
+        await writeFile(homeConfigFile(home), `{
+            // comments, unquoted keys and trailing commas are JSON5
+            model: 'vendor/from-json5',
+            agent: { design: 'always', },
+        }`, 'utf-8');
+        const loaded = await loadConfig({ env, cwd: home, ensureHome: false });
+        assert.equal(loaded.model, 'vendor/from-json5');
+        assert.equal(loaded.agent.design, 'always');
+
+        const file = path.join(home, 'numbers.json');
+        await writeFile(file, `{
+            limits: {
+                big: 9007199254740993,
+                precise: 0.1234567890123456789,
+            },
+        }`, 'utf-8');
+        const parsed = await readConfigFile(file);
+        assert.equal(parsed.limits.big, 9007199254740993n);
+        assert.equal(parsed.limits.precise.toString(), '0.1234567890123456789');
+        await writeConfigFile(file, parsed);
+        const back = await readConfigFile(file);
+        assert.equal(back.limits.big, 9007199254740993n);
+        assert.equal(back.limits.precise.toString(), '0.1234567890123456789');
     } finally {
         await cleanup();
     }
