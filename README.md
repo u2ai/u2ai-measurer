@@ -659,7 +659,8 @@ middle leaves the old file and not a broken one.
 ## Configuration
 
 - File: `~/.ai-measure/config.json` (override the directory with `AI_MEASURE_HOME`). It is
-  read as JSON5 through `lossless-json5` and written back as strict pretty JSON.
+  read as JSON5/JSON6 through `lossless-json5` and `lossless-json6` and written back as strict
+  pretty JSON.
 - Env prefix: `AI_MEASURE_`.
 - Substitutions: `{{env:NAME}}`.
 

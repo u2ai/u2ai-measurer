@@ -1,8 +1,8 @@
 /**
  * Config file parsing, placeholder expansion and writing.
  *
- * Files are JSON5 (BOM tolerated) read through the house lossless parser: comments,
- * unquoted keys, single quotes, trailing commas and loose numbers are accepted, and
+ * Files are JSON5/JSON6 (BOM tolerated) read through the house lossless parser: comments,
+ * unquoted keys, single quotes, trailing commas, loose and JSON6 numbers are accepted, and
  * BigInt / LosslessNumber values keep their exact spelling. Top-level keys must exist
  * in the defaults. Strings may embed {{env:NAME}} and {{file:path}} placeholders,
  * expanded after the merge so that a value can come from any source. Files are written
@@ -13,7 +13,8 @@ import path from 'node:path';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { defaults } from './defaults.js';
 import { isRecord, deepMerge } from '@u2ai/shared/config-merge';
-import { parseJson5, stringifyJson } from '@u2ai/shared/formats';
+import { stringifyJson } from '@u2ai/shared/formats';
+import { parseConfigText } from '@u2ai/shared/config-parse';
 import { KiB } from './constants.js';
 
 const MAX_PLACEHOLDER_DEPTH = 8;
@@ -39,7 +40,7 @@ export async function readConfigFile(file, { optional = false, maxBytes = 256 * 
   if (Buffer.byteLength(raw) > maxBytes) throw new Error(`Конфигурация ${file} больше ${Math.floor(maxBytes / KiB)} KiB.`);
   let parsed;
   try {
-    parsed = parseJson5(raw.replace(/^\uFEFF/, ''));
+    parsed = parseConfigText(raw.replace(/^\uFEFF/, ''));
   } catch (error) {
     throw new Error(`Конфигурация ${file}: некорректный JSON (${error.message}).`);
   }
