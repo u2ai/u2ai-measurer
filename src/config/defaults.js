@@ -65,7 +65,7 @@ export const defaults = {
    * refuses.
    */
   modelFamilies: {
-    gpt: ['openai/gpt-6.1-terra', 'openai/gpt-6.2-sol'],
+    gpt: ['openai/gpt-6.1-terra', 'openai/gpt-6.2-sol', 'openai/gpt-6.3-astra'],
     gemini: ['google/gemini-4-hydrogen', 'google/gemini-4-neon'],
     claude: ['anthropic/claude-haiku-5.5', 'anthropic/claude-sonnet-5.5'],
   },
