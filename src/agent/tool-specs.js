@@ -245,7 +245,7 @@ const OWN_TOOL_SPECS = Object.freeze({
     },
     code_mode: {
         configKey: 'code_mode',
-        description: 'Write a program (JavaScript, CoffeeScript 2, Civet, MoonBit, or a JSOX data document) and run it in a sandbox, instead of calling the tools '
+        description: 'Write a program (JavaScript, TypeScript, CoffeeScript 2, Civet, MoonBit, AssemblyScript, Blood, or a JSOX data document) and run it in a sandbox, instead of calling the tools '
             + 'one by one. The program runs in its own worker with its own realm: it has no process, no '
             + 'require and no network, and it cannot touch the disk by itself — but it may call your '
             + 'tools, and every call travels back to this process, which runs it with your rights and '
@@ -265,7 +265,7 @@ const OWN_TOOL_SPECS = Object.freeze({
             properties: {
                 code: str('The program. The body of an async function: it may await, and it may return '
                     + 'the answer of the step. The tools are called as `await tools.name({ ... })`.'),
-                language: { type: 'string', enum: ['js', 'coffee', 'civet', 'moonbit', 'jsox'], description: 'The language of the program: js (the default), coffee (CoffeeScript 2), civet (Civet), moonbit (MoonBit) or jsox (a JSOX data document).' },
+                language: { type: 'string', enum: ['js', 'typescript', 'coffee', 'civet', 'moonbit', 'assemblyscript', 'blood', 'jsox'], description: 'The language of the program: js (the default), typescript (TypeScript, native type stripping of Node.js and TypeScript 7.1+ for the full syntax), coffee (CoffeeScript 2), civet (Civet), moonbit (MoonBit), assemblyscript (AssemblyScript, compiled to WebAssembly), blood (Blood, compiled to WebAssembly) or jsox (a JSOX data document).' },
                 purpose: str('One sentence: what the program has to do. It is written into the report '
                     + 'of the run.'),
                 timeoutMs: int('How long the program may run, in milliseconds. The default is 60000.'),
